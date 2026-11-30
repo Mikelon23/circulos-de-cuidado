@@ -29,6 +29,7 @@ import { createSharedDiaryService } from './shared-diary.cjs';
 import { createRapidSupportService } from './rapid-support.cjs';
 import { createPublicStoriesService } from './public-stories.cjs';
 import { createWeeklyQuestionService } from './weekly-questions.cjs';
+import { createResourceLibraryService } from './resource-library.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -79,6 +80,7 @@ const rapidSupportService = createRapidSupportService({
 });
 const publicStoriesService = createPublicStoriesService();
 const weeklyQuestionService = createWeeklyQuestionService();
+const resourceLibraryService = createResourceLibraryService();
 const waitingQueueService = createWaitingQueueService();
 const circleSuggestionService = createCircleSuggestionService();
 const circleChangeService = createCircleChangeService();
@@ -498,6 +500,58 @@ app.post('/api/v1/weekly-question/answers', requireAuth(authService), (req, res)
     return res.status(201).json({ data: answer });
   } catch (error) {
     return res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/resource-library', (_req, res) => {
+  res.json({
+    data: {
+      categories: resourceLibraryService.listCategories(),
+      resources: resourceLibraryService.listResources({
+        category: _req.query.category,
+        type: _req.query.type,
+        search: _req.query.search,
+        includeInactive: false,
+      }),
+    },
+  });
+});
+
+app.get('/api/v1/resource-library/:id', (req, res) => {
+  try {
+    return res.json({ data: resourceLibraryService.getResource(req.params.id) });
+  } catch (error) {
+    return res.status(404).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/resource-library', requireAuth(authService), requireAdmin, (req, res) => {
+  try {
+    return res.status(201).json({
+      data: resourceLibraryService.createResource(req.body || {}),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.patch('/api/v1/resource-library/:id', requireAuth(authService), requireAdmin, (req, res) => {
+  try {
+    return res.json({
+      data: resourceLibraryService.updateResource(req.params.id, req.body || {}),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.delete('/api/v1/resource-library/:id', requireAuth(authService), requireAdmin, (req, res) => {
+  try {
+    return res.json({
+      data: resourceLibraryService.deleteResource(req.params.id),
+    });
+  } catch (error) {
+    return res.status(404).json({ error: error.message });
   }
 });
 
