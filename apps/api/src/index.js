@@ -26,6 +26,7 @@ import { createBurnoutSignalsService } from './burnout-signals.cjs';
 import { createProfessionalResourcesService } from './professional-resources.cjs';
 import { createAchievementsService } from './achievements.cjs';
 import { createSharedDiaryService } from './shared-diary.cjs';
+import { createRapidSupportService } from './rapid-support.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -67,6 +68,10 @@ const achievementsService = createAchievementsService({
   wellbeingDashboardService,
 });
 const sharedDiaryService = createSharedDiaryService({
+  circleService,
+  memberService: circleMemberService,
+});
+const rapidSupportService = createRapidSupportService({
   circleService,
   memberService: circleMemberService,
 });
@@ -398,6 +403,46 @@ app.post('/api/v1/circles/:circleId/diary/:entryId/support', requireAuth(authSer
     });
   } catch (error) {
     const status = error.message.includes('miembro activo') ? 403 : 400;
+    return res.status(status).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/circles/:id/rapid-support', requireAuth(authService), (req, res) => {
+  try {
+    return res.status(201).json({
+      data: rapidSupportService.createRequest(
+        req.params.id,
+        req.auth.sub,
+        { note: req.body?.note ?? req.body?.nota }
+      ),
+    });
+  } catch (error) {
+    const status = error.message.includes('miembro activo') ? 403 : 400;
+    return res.status(status).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/rapid-support/me', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: rapidSupportService.getRequestsForUser(req.auth.sub),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/rapid-support/:id/respond', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: rapidSupportService.respondToRequest(req.params.id, req.auth.sub),
+    });
+  } catch (error) {
+    const status =
+      error.message.includes('no está dirigida') ||
+      error.message.includes('Solicitud de apoyo no encontrada')
+        ? 404
+        : 400;
     return res.status(status).json({ error: error.message });
   }
 });

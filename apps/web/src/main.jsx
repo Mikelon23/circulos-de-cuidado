@@ -806,6 +806,205 @@ function AchievementsView({ currentUser, isAuthenticated }) {
   );
 }
 
+function RapidSupportView({ currentUser, isAuthenticated }) {
+  const [circles, setCircles] = useState([]);
+  const [circleId, setCircleId] = useState('');
+  const [note, setNote] = useState('');
+  const [requests, setRequests] = useState([]);
+  const [confirming, setConfirming] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) {
+      setCircles([]);
+      setRequests([]);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+
+    Promise.all([
+      authenticatedRequest('/api/v1/circles', accessToken),
+      authenticatedRequest('/api/v1/circle-members', accessToken),
+      authenticatedRequest('/api/v1/rapid-support/me', accessToken),
+    ])
+      .then(([allCircles, members, supportRequests]) => {
+        const activeCircleIds = new Set(
+          members
+            .filter((member) => member.usuarioId === currentUser.id && member.estado === 'activo')
+            .map((member) => member.circleId)
+        );
+        const available = allCircles.filter(
+          (circle) => currentUser.rol === 'admin' || activeCircleIds.has(circle.id)
+        );
+        setCircles(available);
+        setCircleId((current) =>
+          available.some((circle) => circle.id === current) ? current : available[0]?.id || ''
+        );
+        setRequests(supportRequests);
+        setErrorMessage('');
+      })
+      .catch((error) => setErrorMessage(error.message));
+  }, [currentUser, isAuthenticated]);
+
+  async function sendRapidSupport() {
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken || !circleId) return;
+    setStatusMessage('');
+    setErrorMessage('');
+    try {
+      await authenticatedRequest(
+        `/api/v1/circles/${encodeURIComponent(circleId)}/rapid-support`,
+        accessToken,
+        {
+          method: 'POST',
+          body: JSON.stringify({ note }),
+        }
+      );
+      setNote('');
+      setConfirming(false);
+      setStatusMessage('La solicitud fue enviada a los miembros activos del círculo.');
+      setRequests(await authenticatedRequest('/api/v1/rapid-support/me', accessToken));
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  async function respondToSupport(requestId) {
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    setStatusMessage('');
+    setErrorMessage('');
+    try {
+      await authenticatedRequest(
+        `/api/v1/rapid-support/${encodeURIComponent(requestId)}/respond`,
+        accessToken,
+        { method: 'POST' }
+      );
+      setRequests(await authenticatedRequest('/api/v1/rapid-support/me', accessToken));
+      setStatusMessage('Has confirmado que estás disponible para apoyar.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
+
+  const circleName =
+    circles.find((circle) => circle.id === circleId)?.nombre || 'tu círculo';
+
+  return (
+    <section
+      aria-labelledby="rapid-support-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#fff1f1',
+        borderRadius: '16px',
+        border: '1px solid #ecc5c5',
+      }}
+    >
+      <h2 id="rapid-support-title">Apoyo rápido</h2>
+      <p style={{ marginTop: 0, color: '#53657a' }}>
+        Cuando necesitas hablar ahora, avisa a los miembros activos de tu círculo.
+      </p>
+
+      {!circles.length ? (
+        <p>Aún no perteneces a un círculo activo.</p>
+      ) : !confirming ? (
+        <>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600, maxWidth: '360px' }}>
+            Círculo
+            <select value={circleId} onChange={(event) => setCircleId(event.target.value)}>
+              {circles.map((circle) => (
+                <option key={circle.id} value={circle.id}>{circle.nombre}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            style={{
+              marginTop: '1rem',
+              background: '#b84b4b',
+              color: '#fff',
+              border: '1px solid #963939',
+              borderRadius: '8px',
+              padding: '0.75rem 1rem',
+              fontWeight: 700,
+            }}
+          >
+            Necesito hablar ahora
+          </button>
+        </>
+      ) : (
+        <div style={{ display: 'grid', gap: '0.75rem', maxWidth: '560px' }}>
+          <p style={{ margin: 0 }}>
+            Se notificará a los miembros activos de <strong>{circleName}</strong>.
+          </p>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Nota opcional
+            <textarea
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              rows={3}
+              maxLength={500}
+              placeholder="Ej.: Necesito conversar con calma..."
+            />
+          </label>
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <button type="button" onClick={sendRapidSupport}>Enviar solicitud</button>
+            <button type="button" onClick={() => setConfirming(false)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+
+      {statusMessage && <p role="status">{statusMessage}</p>}
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+
+      {requests.length > 0 && (
+        <div style={{ display: 'grid', gap: '0.75rem', marginTop: '1.25rem' }}>
+          <h3 style={{ marginBottom: 0 }}>Solicitudes recibidas</h3>
+          {requests.map((request) => {
+            const recipient = request.recipients.find(
+              (candidate) => candidate.userId === currentUser.id
+            );
+            return (
+              <article
+                key={request.id}
+                style={{
+                  padding: '1rem',
+                  background: '#fff',
+                  borderRadius: '12px',
+                  border: '1px solid #ecc5c5',
+                }}
+              >
+                <strong>Un miembro necesita hablar ahora.</strong>
+                {request.note && <p>{request.note}</p>}
+                {recipient?.status === 'responded' ? (
+                  <p role="status">Has confirmado disponibilidad.</p>
+                ) : (
+                  <button type="button" onClick={() => respondToSupport(request.id)}>
+                    Estoy disponible para apoyar
+                  </button>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <p role="note" style={{ marginBottom: 0, marginTop: '1rem', color: '#77512f' }}>
+        Este botón no reemplaza emergencias profesionales. Ante peligro inmediato,
+        contacta a emergencias locales o servicios de crisis.
+      </p>
+    </section>
+  );
+}
+
 function SharedDiaryView({ currentUser, isAuthenticated }) {
   const [circles, setCircles] = useState([]);
   const [circleId, setCircleId] = useState('');
@@ -2214,6 +2413,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <SharedDiaryView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <RapidSupportView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />
