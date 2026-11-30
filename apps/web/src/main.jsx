@@ -29,6 +29,7 @@ import {
   formatWeeklyQuestionDate,
   normalizeWeeklyAnswer,
 } from './weekly-question-utils.js';
+import { filterResourceLibrary } from './resource-library-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -1442,6 +1443,111 @@ function SharedDiaryView({ currentUser, isAuthenticated }) {
   );
 }
 
+function ResourceLibraryView() {
+  const [categories, setCategories] = useState([]);
+  const [resources, setResources] = useState([]);
+  const [category, setCategory] = useState('todas');
+  const [type, setType] = useState('todos');
+  const [search, setSearch] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${apiUrl}/api/v1/resource-library`)
+      .then((response) => response.json())
+      .then((body) => {
+        if (!active) return;
+        setCategories(Array.isArray(body.data?.categories) ? body.data.categories : []);
+        setResources(Array.isArray(body.data?.resources) ? body.data.resources : []);
+        setErrorMessage('');
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filtered = filterResourceLibrary(resources, { category, type, search });
+
+  return (
+    <section
+      aria-labelledby="resource-library-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#f4fbff',
+        borderRadius: '16px',
+        border: '1px solid #d3e8f5',
+      }}
+    >
+      <h2 id="resource-library-title">Biblioteca de recursos</h2>
+      <p style={{ marginTop: 0, color: '#53657a' }}>
+        Artículos, vídeos, podcasts y guías curadas para acompañar tu cuidado.
+      </p>
+      <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+        <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+          Categoría
+          <select value={category} onChange={(event) => setCategory(event.target.value)}>
+            <option value="todas">Todas</option>
+            {categories.map((option) => (
+              <option key={option} value={option}>{option}</option>
+            ))}
+          </select>
+        </label>
+        <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+          Tipo
+          <select value={type} onChange={(event) => setType(event.target.value)}>
+            <option value="todos">Todos</option>
+            <option value="articulo">Artículo</option>
+            <option value="video">Vídeo</option>
+            <option value="podcast">Podcast</option>
+            <option value="guia">Guía</option>
+          </select>
+        </label>
+        <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600, minWidth: '220px' }}>
+          Buscar
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Cuidado, comunicación, límites..."
+          />
+        </label>
+      </div>
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+      {!filtered.length ? (
+        <p>No encontramos recursos con estos filtros.</p>
+      ) : (
+        <div style={{ display: 'grid', gap: '0.75rem' }}>
+          {filtered.map((resource) => (
+            <article
+              key={resource.id}
+              style={{
+                padding: '1rem',
+                background: '#fff',
+                borderRadius: '12px',
+                border: '1px solid #d5e8f2',
+              }}
+            >
+              <p style={{ margin: '0 0 0.25rem', color: '#4d6d91', fontWeight: 700 }}>
+                {resource.tipo} · {resource.categoria}
+                {resource.duracion ? ` · ${resource.duracion}` : ''}
+              </p>
+              <h3 style={{ margin: '0 0 0.35rem' }}>{resource.titulo}</h3>
+              <p style={{ marginTop: 0, color: '#53657a' }}>{resource.descripcion}</p>
+              {resource.url && (
+                <a href={resource.url}>Abrir recurso</a>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -2650,6 +2756,7 @@ function App() {
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />
+      <ResourceLibraryView />
       <WellbeingDashboardView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
