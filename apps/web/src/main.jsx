@@ -24,6 +24,7 @@ import {
   filterProfessionalResources,
 } from './professional-resources-utils.js';
 import { calculateBadgePercentage } from './achievements-utils.js';
+import { filterPublicStories } from './public-stories-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -801,6 +802,112 @@ function AchievementsView({ currentUser, isAuthenticated }) {
             })}
           </div>
         </>
+      )}
+    </section>
+  );
+}
+
+function PublicStoriesView() {
+  const [stories, setStories] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [category, setCategory] = useState('todas');
+  const [search, setSearch] = useState('');
+  const [expandedId, setExpandedId] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${apiUrl}/api/v1/public-stories`)
+      .then((response) => response.json())
+      .then((body) => {
+        if (!active) return;
+        setStories(Array.isArray(body.data?.stories) ? body.data.stories : []);
+        setCategories(Array.isArray(body.data?.categories) ? body.data.categories : []);
+        setErrorMessage('');
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filteredStories = filterPublicStories(stories, { category, search });
+
+  return (
+    <section
+      aria-labelledby="public-stories-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#f8f5ff',
+        borderRadius: '16px',
+        border: '1px solid #dfd6f4',
+      }}
+    >
+      <h2 id="public-stories-title">Experiencias compartidas</h2>
+      <p style={{ marginTop: 0, color: '#53657a' }}>
+        Historias anonimizadas de personas cuidadoras para inspirar y recordar que no estás sola.
+      </p>
+
+      <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+        <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+          Categoría
+          <select value={category} onChange={(event) => setCategory(event.target.value)}>
+            <option value="todas">Todas</option>
+            {categories.map((option) => (
+              <option key={option} value={option}>{option}</option>
+            ))}
+          </select>
+        </label>
+        <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600, minWidth: '220px' }}>
+          Buscar
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Apoyo, límites, descanso..."
+          />
+        </label>
+      </div>
+
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+      {!filteredStories.length ? (
+        <p>No encontramos historias con estos filtros.</p>
+      ) : (
+        <div style={{ display: 'grid', gap: '0.75rem' }}>
+          {filteredStories.map((story) => {
+            const expanded = expandedId === story.id;
+            return (
+              <article
+                key={story.id}
+                style={{
+                  padding: '1rem',
+                  background: '#fff',
+                  borderRadius: '12px',
+                  border: '1px solid #e3dcf2',
+                }}
+              >
+                <p style={{ margin: '0 0 0.25rem', color: '#71608d', fontWeight: 700 }}>
+                  {story.categoria} · {story.authorLabel}
+                </p>
+                <h3 style={{ margin: '0 0 0.35rem' }}>{story.titulo}</h3>
+                <p style={{ marginTop: 0, color: '#53657a' }}>{story.resumen}</p>
+                {expanded && (
+                  <p style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>{story.contenido}</p>
+                )}
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpandedId(expanded ? '' : story.id)}
+                >
+                  {expanded ? 'Ocultar historia' : 'Leer historia'}
+                </button>
+              </article>
+            );
+          })}
+        </div>
       )}
     </section>
   );
@@ -2420,6 +2527,7 @@ function App() {
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />
+      <PublicStoriesView />
       <WellbeingDashboardView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}

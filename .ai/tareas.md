@@ -82,7 +82,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  56 | Crear sistema de logros/badges                  | Gamificación ligera            | completado |
 |  57 | Implementar diario compartido del círculo       | Feed por círculo               | completado |
 |  58 | Implementar sistema de "apoyo rápido"           | Botón de emergencia emocional  | completado |
-|  59 | Crear foro público (lectura)                    | Blog/feed público              | pendiente  |
+|  59 | Crear foro público (lectura)                    | Blog/feed público              | completado |
 |  60 | Implementar "pregunta de la semana"             | Sección destacada              | pendiente  |
 |  61 | Crear biblioteca de recursos curados            | CMS + categorías               | pendiente  |
 |  62 | Implementar "consejo del día"                   | Widget en dashboard            | pendiente  |
@@ -639,7 +639,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 59
 
 - id: 59
-- estado: pendiente
+- estado: completado
 - titulo: Crear foro público (lectura)
 - objetivo: Experiencias anonimizadas de cuidadores para inspirar a nuevos usuarios
 - entregable: Blog/feed público
