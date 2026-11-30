@@ -81,7 +81,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  55 | Implementar derivación a recursos profesionales | Directorio + contacto          | completado |
 |  56 | Crear sistema de logros/badges                  | Gamificación ligera            | completado |
 |  57 | Implementar diario compartido del círculo       | Feed por círculo               | completado |
-|  58 | Implementar sistema de "apoyo rápido"           | Botón de emergencia emocional  | pendiente  |
+|  58 | Implementar sistema de "apoyo rápido"           | Botón de emergencia emocional  | completado |
 |  59 | Crear foro público (lectura)                    | Blog/feed público              | pendiente  |
 |  60 | Implementar "pregunta de la semana"             | Sección destacada              | pendiente  |
 |  61 | Crear biblioteca de recursos curados            | CMS + categorías               | pendiente  |
@@ -630,7 +630,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 58
 
 - id: 58
-- estado: pendiente
+- estado: completado
 - titulo: Implementar sistema de "apoyo rápido"
 - objetivo: Botón "Necesito hablar ahora" → notificación a todo el círculo
 - entregable: Botón de emergencia emocional
