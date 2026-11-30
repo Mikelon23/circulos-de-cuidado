@@ -83,7 +83,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  57 | Implementar diario compartido del círculo       | Feed por círculo               | completado |
 |  58 | Implementar sistema de "apoyo rápido"           | Botón de emergencia emocional  | completado |
 |  59 | Crear foro público (lectura)                    | Blog/feed público              | completado |
-|  60 | Implementar "pregunta de la semana"             | Sección destacada              | pendiente  |
+|  60 | Implementar "pregunta de la semana"             | Sección destacada              | completado |
 |  61 | Crear biblioteca de recursos curados            | CMS + categorías               | pendiente  |
 |  62 | Implementar "consejo del día"                   | Widget en dashboard            | pendiente  |
 |  63 | Implementar sistema de "mentoría 1:1" (v1)      | Calendario + video             | pendiente  |
@@ -648,7 +648,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 60
 
 - id: 60
-- estado: pendiente
+- estado: completado
 - titulo: Implementar "pregunta de la semana"
 - objetivo: Tema comunitario rotativo, respuestas visibles para todos
 - entregable: Sección destacada
