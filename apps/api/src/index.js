@@ -28,6 +28,7 @@ import { createAchievementsService } from './achievements.cjs';
 import { createSharedDiaryService } from './shared-diary.cjs';
 import { createRapidSupportService } from './rapid-support.cjs';
 import { createPublicStoriesService } from './public-stories.cjs';
+import { createWeeklyQuestionService } from './weekly-questions.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -77,6 +78,7 @@ const rapidSupportService = createRapidSupportService({
   memberService: circleMemberService,
 });
 const publicStoriesService = createPublicStoriesService();
+const weeklyQuestionService = createWeeklyQuestionService();
 const waitingQueueService = createWaitingQueueService();
 const circleSuggestionService = createCircleSuggestionService();
 const circleChangeService = createCircleChangeService();
@@ -466,6 +468,36 @@ app.get('/api/v1/public-stories/:id', (req, res) => {
     return res.json({ data: publicStoriesService.getStory(req.params.id) });
   } catch (error) {
     return res.status(404).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/weekly-question', (req, res) => {
+  try {
+    const reference = req.query.now;
+    const question = weeklyQuestionService.getCurrentQuestion(
+      reference ? new Date(reference) : new Date()
+    );
+    return res.json({
+      data: {
+        question,
+        answers: weeklyQuestionService.listAnswers(
+          reference ? new Date(reference) : new Date()
+        ),
+      },
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/weekly-question/answers', requireAuth(authService), (req, res) => {
+  try {
+    const answer = weeklyQuestionService.addAnswer({
+      contenido: req.body?.contenido,
+    });
+    return res.status(201).json({ data: answer });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
   }
 });
 

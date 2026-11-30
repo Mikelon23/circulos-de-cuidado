@@ -25,6 +25,10 @@ import {
 } from './professional-resources-utils.js';
 import { calculateBadgePercentage } from './achievements-utils.js';
 import { filterPublicStories } from './public-stories-utils.js';
+import {
+  formatWeeklyQuestionDate,
+  normalizeWeeklyAnswer,
+} from './weekly-question-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -909,6 +913,120 @@ function PublicStoriesView() {
           })}
         </div>
       )}
+    </section>
+  );
+}
+
+function WeeklyQuestionView({ currentUser, isAuthenticated }) {
+  const [questionData, setQuestionData] = useState(null);
+  const [answerText, setAnswerText] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${apiUrl}/api/v1/weekly-question`)
+      .then((response) => response.json())
+      .then((body) => {
+        if (active) setQuestionData(body.data);
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function submitAnswer(event) {
+    event.preventDefault();
+    setStatusMessage('');
+    setErrorMessage('');
+    if (!isAuthenticated) {
+      setErrorMessage('Inicia sesión para compartir tu respuesta.');
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    try {
+      const contenido = normalizeWeeklyAnswer(answerText);
+      await authenticatedRequest('/api/v1/weekly-question/answers', accessToken, {
+        method: 'POST',
+        body: JSON.stringify({ contenido }),
+      });
+      setAnswerText('');
+      setStatusMessage('Tu respuesta quedó visible para la comunidad.');
+      const response = await fetch(`${apiUrl}/api/v1/weekly-question`);
+      const body = await response.json();
+      setQuestionData(body.data);
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="weekly-question-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#eef8f5',
+        borderRadius: '16px',
+        border: '1px solid #bee3d5',
+      }}
+    >
+      <p style={{ margin: '0 0 0.35rem', color: '#4d806f', fontWeight: 700 }}>
+        PREGUNTA DE LA SEMANA
+      </p>
+      <h2 id="weekly-question-title">
+        {questionData?.question?.pregunta || 'Cargando la pregunta de esta semana…'}
+      </h2>
+      {questionData?.question?.startsAt && (
+        <p style={{ color: '#53657a', marginTop: 0 }}>
+          Semana iniciada el {formatWeeklyQuestionDate(questionData.question.startsAt)}
+        </p>
+      )}
+
+      {isAuthenticated ? (
+        <form onSubmit={submitAnswer} style={{ display: 'grid', gap: '0.75rem', maxWidth: '680px' }}>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Tu respuesta
+            <textarea
+              value={answerText}
+              onChange={(event) => setAnswerText(event.target.value)}
+              rows={4}
+              maxLength={1000}
+              placeholder="Comparte una reflexión breve..."
+            />
+          </label>
+          <button type="submit" style={{ justifySelf: 'start' }}>Compartir respuesta</button>
+        </form>
+      ) : (
+        <p>Inicia sesión para responder a la pregunta de la semana.</p>
+      )}
+      {statusMessage && <p role="status">{statusMessage}</p>}
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+
+      <div style={{ display: 'grid', gap: '0.75rem', marginTop: '1.25rem' }}>
+        <h3 style={{ marginBottom: 0 }}>Respuestas de la comunidad</h3>
+        {!questionData?.answers?.length ? (
+          <p>Todavía no hay respuestas esta semana.</p>
+        ) : questionData.answers.map((answer) => (
+          <article
+            key={answer.id}
+            style={{
+              padding: '1rem',
+              background: '#fff',
+              borderRadius: '12px',
+              border: '1px solid #d0e7dd',
+            }}
+          >
+            <p style={{ marginTop: 0, whiteSpace: 'pre-wrap' }}>{answer.contenido}</p>
+            <p style={{ marginBottom: 0, color: '#53657a', fontSize: '0.85rem' }}>
+              {answer.authorLabel}
+            </p>
+          </article>
+        ))}
+      </div>
     </section>
   );
 }
@@ -2528,6 +2646,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <PublicStoriesView />
+      <WeeklyQuestionView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
       <WellbeingDashboardView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
