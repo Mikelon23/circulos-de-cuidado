@@ -30,6 +30,10 @@ import {
   normalizeWeeklyAnswer,
 } from './weekly-question-utils.js';
 import { filterResourceLibrary } from './resource-library-utils.js';
+import {
+  getTipDayKey,
+  normalizeDailyTipInput,
+} from './daily-tip-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -1548,6 +1552,138 @@ function ResourceLibraryView() {
   );
 }
 
+function DailyTipWidget({ currentUser, isAuthenticated }) {
+  const [dailyTip, setDailyTip] = useState(null);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
+  const [titulo, setTitulo] = useState('');
+  const [consejo, setConsejo] = useState('');
+  const [categoria, setCategoria] = useState('comunidad');
+  const [statusMessage, setStatusMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${apiUrl}/api/v1/daily-tip`)
+      .then((response) => response.json())
+      .then((body) => {
+        if (active) setDailyTip(body.data);
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function submitTip(event) {
+    event.preventDefault();
+    setStatusMessage('');
+    setErrorMessage('');
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) {
+      setErrorMessage('Inicia sesión para aportar un consejo.');
+      return;
+    }
+    try {
+      const payload = normalizeDailyTipInput({ titulo, consejo, categoria });
+      await authenticatedRequest('/api/v1/daily-tip', accessToken, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setTitulo('');
+      setConsejo('');
+      setCategoria('comunidad');
+      setFormOpen(false);
+      setStatusMessage('Tu consejo fue añadido a la comunidad.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  const canContribute =
+    isAuthenticated &&
+    (currentUser?.rol === 'admin' || currentUser?.rol === 'facilitador');
+  const dayKey = getTipDayKey();
+
+  return (
+    <section
+      aria-labelledby="daily-tip-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#fff8e8',
+        borderRadius: '16px',
+        border: '1px solid #ead79f',
+      }}
+    >
+      <p style={{ margin: '0 0 0.35rem', color: '#83610d', fontWeight: 700 }}>
+        CONSEJO DEL DÍA · {dayKey}
+      </p>
+      <h2 id="daily-tip-title">
+        {dailyTip?.tip?.titulo || 'Cargando el consejo de hoy…'}
+      </h2>
+      {dailyTip?.tip && (
+        <p style={{ marginTop: 0, color: '#53657a', lineHeight: 1.6 }}>
+          {dailyTip.tip.consejo}
+        </p>
+      )}
+      {dailyTip?.tip?.fuente && (
+        <p style={{ color: '#6d6144', fontSize: '0.85rem' }}>
+          Fuente: {dailyTip.tip.fuente}
+        </p>
+      )}
+
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+      {statusMessage && <p role="status">{statusMessage}</p>}
+
+      {canContribute && (
+        formOpen ? (
+          <form onSubmit={submitTip} style={{ display: 'grid', gap: '0.75rem', maxWidth: '680px' }}>
+            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+              Título
+              <input
+                value={titulo}
+                onChange={(event) => setTitulo(event.target.value)}
+                maxLength={120}
+                required
+              />
+            </label>
+            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+              Consejo
+              <textarea
+                value={consejo}
+                onChange={(event) => setConsejo(event.target.value)}
+                rows={3}
+                maxLength={500}
+                required
+              />
+            </label>
+            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+              Categoría
+              <select value={categoria} onChange={(event) => setCategoria(event.target.value)}>
+                <option value="comunidad">Comunidad</option>
+                <option value="autocuidado">Autocuidado</option>
+                <option value="límites">Límites</option>
+                <option value="descanso">Descanso</option>
+                <option value="apoyo">Apoyo</option>
+              </select>
+            </label>
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <button type="submit">Aportar consejo</button>
+              <button type="button" onClick={() => setFormOpen(false)}>Cancelar</button>
+            </div>
+          </form>
+        ) : (
+          <button type="button" onClick={() => setFormOpen(true)}>
+            Aportar consejo del día
+          </button>
+        )
+      )}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -2757,6 +2893,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <ResourceLibraryView />
+      <DailyTipWidget
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
       <WellbeingDashboardView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}

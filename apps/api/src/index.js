@@ -30,6 +30,7 @@ import { createRapidSupportService } from './rapid-support.cjs';
 import { createPublicStoriesService } from './public-stories.cjs';
 import { createWeeklyQuestionService } from './weekly-questions.cjs';
 import { createResourceLibraryService } from './resource-library.cjs';
+import { createDailyTipService } from './daily-tips.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -81,6 +82,7 @@ const rapidSupportService = createRapidSupportService({
 const publicStoriesService = createPublicStoriesService();
 const weeklyQuestionService = createWeeklyQuestionService();
 const resourceLibraryService = createResourceLibraryService();
+const dailyTipService = createDailyTipService();
 const waitingQueueService = createWaitingQueueService();
 const circleSuggestionService = createCircleSuggestionService();
 const circleChangeService = createCircleChangeService();
@@ -552,6 +554,38 @@ app.delete('/api/v1/resource-library/:id', requireAuth(authService), requireAdmi
     });
   } catch (error) {
     return res.status(404).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/daily-tip', (req, res) => {
+  try {
+    return res.json({
+      data: dailyTipService.getDailyTip(
+        req.query.now ? new Date(req.query.now) : new Date()
+      ),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/daily-tip', requireAuth(authService), (req, res) => {
+  if (req.auth.rol !== 'admin' && req.auth.rol !== 'facilitador') {
+    return res.status(403).json({
+      error: 'Solo administradores y facilitadores pueden aportar consejos',
+    });
+  }
+  try {
+    return res.status(201).json({
+      data: dailyTipService.createTip({
+        titulo: req.body?.titulo,
+        consejo: req.body?.consejo,
+        categoria: req.body?.categoria,
+        fuente: req.auth.rol,
+      }),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
   }
 });
 
