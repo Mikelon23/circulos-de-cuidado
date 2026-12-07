@@ -34,6 +34,10 @@ import {
   getTipDayKey,
   normalizeDailyTipInput,
 } from './daily-tip-utils.js';
+import {
+  normalizeMentoringInput,
+  buildMentoringRoomUrl,
+} from './mentoring-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -1684,6 +1688,246 @@ function DailyTipWidget({ currentUser, isAuthenticated }) {
   );
 }
 
+function MentoringView({ currentUser, isAuthenticated }) {
+  const [facilitators, setFacilitators] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [facilitatorId, setFacilitatorId] = useState('');
+  const [preferredAt, setPreferredAt] = useState(
+    toLocalDateTimeInput(new Date(Date.now() + 24 * 60 * 60 * 1000))
+  );
+  const [durationMinutes, setDurationMinutes] = useState('45');
+  const [topic, setTopic] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setFacilitators([]);
+      setRequests([]);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+
+    Promise.all([
+      authenticatedRequest('/api/v1/facilitators', accessToken),
+      authenticatedRequest('/api/v1/mentoring/requests/me', accessToken),
+    ])
+      .then(([facilitatorList, requestList]) => {
+        const activeFacilitators = facilitatorList.filter(
+          (facilitator) => facilitator.activo !== false
+        );
+        setFacilitators(activeFacilitators);
+        setRequests(requestList);
+        setFacilitatorId((current) =>
+          activeFacilitators.some((facilitator) => facilitator.id === current)
+            ? current
+            : activeFacilitators[0]?.id || ''
+        );
+      })
+      .catch((error) => setErrorMessage(error.message));
+  }, [currentUser, isAuthenticated]);
+
+  async function submitRequest(event) {
+    event.preventDefault();
+    setStatusMessage('');
+    setErrorMessage('');
+    const accessToken = localStorage.getItem('accessToken');
+    try {
+      const payload = normalizeMentoringInput({
+        facilitatorId,
+        topic,
+        preferredAt: new Date(preferredAt).toISOString(),
+        durationMinutes: Number(durationMinutes),
+      });
+      await authenticatedRequest('/api/v1/mentoring/requests', accessToken, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setTopic('');
+      setStatusMessage('Tu solicitud fue enviada al facilitador.');
+      setRequests(await authenticatedRequest('/api/v1/mentoring/requests/me', accessToken));
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  async function confirmRequest(requestId) {
+    const accessToken = localStorage.getItem('accessToken');
+    try {
+      await authenticatedRequest(
+        `/api/v1/mentoring/requests/${encodeURIComponent(requestId)}/confirm`,
+        accessToken,
+        { method: 'POST', body: JSON.stringify({}) }
+      );
+      setRequests(await authenticatedRequest('/api/v1/mentoring/requests/me', accessToken));
+      setStatusMessage('La cita fue confirmada.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  async function cancelRequest(requestId) {
+    const accessToken = localStorage.getItem('accessToken');
+    try {
+      await authenticatedRequest(
+        `/api/v1/mentoring/requests/${encodeURIComponent(requestId)}/cancel`,
+        accessToken,
+        { method: 'POST' }
+      );
+      setRequests(await authenticatedRequest('/api/v1/mentoring/requests/me', accessToken));
+      setStatusMessage('La cita fue cancelada.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  async function completeRequest(requestId) {
+    const accessToken = localStorage.getItem('accessToken');
+    try {
+      await authenticatedRequest(
+        `/api/v1/mentoring/requests/${encodeURIComponent(requestId)}/complete`,
+        accessToken,
+        { method: 'POST' }
+      );
+      setRequests(await authenticatedRequest('/api/v1/mentoring/requests/me', accessToken));
+      setStatusMessage('La cita quedó registrada como completada.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  if (!isAuthenticated) return null;
+
+  const isFacilitator = currentUser?.rol === 'facilitador';
+  const isAdmin = currentUser?.rol === 'admin';
+
+  return (
+    <section
+      aria-labelledby="mentoring-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#f5f7ff',
+        borderRadius: '16px',
+        border: '1px solid #d8def5',
+      }}
+    >
+      <h2 id="mentoring-title">Mentoría 1:1</h2>
+      <p style={{ marginTop: 0, color: '#53657a' }}>
+        Solicita una conversación privada con un facilitador y coordina una videollamada.
+      </p>
+
+      {!isFacilitator && !isAdmin && (
+        <form onSubmit={submitRequest} style={{ display: 'grid', gap: '0.75rem', maxWidth: '680px' }}>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Facilitador
+            <select value={facilitatorId} onChange={(event) => setFacilitatorId(event.target.value)}>
+              {!facilitators.length && <option value="">No hay facilitadores disponibles</option>}
+              {facilitators.map((facilitator) => (
+                <option key={facilitator.id} value={facilitator.id}>
+                  Facilitador {facilitator.usuarioId}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Tema de conversación
+            <textarea
+              value={topic}
+              onChange={(event) => setTopic(event.target.value)}
+              rows={3}
+              maxLength={500}
+              required
+            />
+          </label>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Fecha preferida
+            <input
+              type="datetime-local"
+              value={preferredAt}
+              onChange={(event) => setPreferredAt(event.target.value)}
+              required
+            />
+          </label>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Duración
+            <select value={durationMinutes} onChange={(event) => setDurationMinutes(event.target.value)}>
+              <option value="30">30 minutos</option>
+              <option value="45">45 minutos</option>
+              <option value="60">60 minutos</option>
+            </select>
+          </label>
+          <button type="submit" disabled={!facilitators.length} style={{ justifySelf: 'start' }}>
+            Solicitar conversación
+          </button>
+        </form>
+      )}
+
+      {statusMessage && <p role="status">{statusMessage}</p>}
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+
+      <div style={{ display: 'grid', gap: '0.75rem', marginTop: '1.25rem' }}>
+        <h3 style={{ marginBottom: 0 }}>Mis solicitudes</h3>
+        {!requests.length ? (
+          <p>No tienes citas solicitadas.</p>
+        ) : requests.map((request) => {
+          const roomUrl = buildMentoringRoomUrl(request.roomName);
+          return (
+            <article
+              key={request.id}
+              style={{
+                padding: '1rem',
+                background: '#fff',
+                borderRadius: '12px',
+                border: '1px solid #d8def5',
+              }}
+            >
+              <strong>{request.topic}</strong>
+              <p style={{ marginBottom: '0.35rem' }}>
+                Estado: {request.status} · {request.durationMinutes} minutos
+              </p>
+              <p style={{ color: '#53657a', marginTop: 0 }}>
+                Preferida: {new Date(request.preferredAt).toLocaleString('es-ES')}
+                {request.scheduledAt
+                  ? ` · Confirmada: ${new Date(request.scheduledAt).toLocaleString('es-ES')}`
+                  : ''}
+              </p>
+              {(isFacilitator || isAdmin) && request.status === 'pending' && (
+                <button type="button" onClick={() => confirmRequest(request.id)}>
+                  Confirmar cita
+                </button>
+              )}
+              {(isFacilitator || isAdmin) && request.status === 'confirmed' && (
+                <button type="button" onClick={() => completeRequest(request.id)}>
+                  Completar
+                </button>
+              )}
+              {request.status !== 'cancelled' && request.status !== 'completed' && (
+                <button
+                  type="button"
+                  onClick={() => cancelRequest(request.id)}
+                  style={{ marginLeft: '0.5rem' }}
+                >
+                  Cancelar
+                </button>
+              )}
+              {request.status === 'confirmed' && roomUrl && (
+                <a
+                  href={roomUrl}
+                  style={{ display: 'inline-block', marginLeft: '0.75rem' }}
+                >
+                  Abrir videollamada
+                </a>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -2894,6 +3138,10 @@ function App() {
       />
       <ResourceLibraryView />
       <DailyTipWidget
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <MentoringView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />
