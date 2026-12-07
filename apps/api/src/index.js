@@ -31,6 +31,7 @@ import { createPublicStoriesService } from './public-stories.cjs';
 import { createWeeklyQuestionService } from './weekly-questions.cjs';
 import { createResourceLibraryService } from './resource-library.cjs';
 import { createDailyTipService } from './daily-tips.cjs';
+import { createMentoringService } from './mentoring.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -83,6 +84,7 @@ const publicStoriesService = createPublicStoriesService();
 const weeklyQuestionService = createWeeklyQuestionService();
 const resourceLibraryService = createResourceLibraryService();
 const dailyTipService = createDailyTipService();
+const mentoringService = createMentoringService({ facilitatorService });
 const waitingQueueService = createWaitingQueueService();
 const circleSuggestionService = createCircleSuggestionService();
 const circleChangeService = createCircleChangeService();
@@ -583,6 +585,74 @@ app.post('/api/v1/daily-tip', requireAuth(authService), (req, res) => {
         categoria: req.body?.categoria,
         fuente: req.auth.rol,
       }),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/mentoring/requests', requireAuth(authService), (req, res) => {
+  try {
+    return res.status(201).json({
+      data: mentoringService.createRequest({
+        caregiverId: req.auth.sub,
+        facilitatorId: req.body?.facilitatorId,
+        topic: req.body?.topic,
+        preferredAt: req.body?.preferredAt,
+        durationMinutes: req.body?.durationMinutes,
+      }),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/mentoring/requests/me', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: mentoringService.listRequests(req.auth.sub, req.auth.rol),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/mentoring/requests/:id/confirm', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: mentoringService.confirmRequest(
+        req.params.id,
+        req.auth.sub,
+        req.auth.rol,
+        req.body?.scheduledAt
+      ),
+    });
+  } catch (error) {
+    const status =
+      error.message.includes('no encontrado') || error.message.includes('asignado')
+        ? 403
+        : 400;
+    return res.status(status).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/mentoring/requests/:id/cancel', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: mentoringService.cancelRequest(req.params.id, req.auth.sub, req.auth.rol),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/mentoring/requests/:id/complete', requireAuth(authService), (req, res) => {
+  if (req.auth.rol !== 'admin' && req.auth.rol !== 'facilitador') {
+    return res.status(403).json({ error: 'Solo facilitadores o administradores pueden completar citas' });
+  }
+  try {
+    return res.json({
+      data: mentoringService.completeRequest(req.params.id, req.auth.sub, req.auth.rol),
     });
   } catch (error) {
     return res.status(400).json({ error: error.message });

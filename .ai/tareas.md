@@ -86,7 +86,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  60 | Implementar "pregunta de la semana"             | Sección destacada              | completado |
 |  61 | Crear biblioteca de recursos curados            | CMS + categorías               | completado |
 |  62 | Implementar "consejo del día"                   | Widget en dashboard            | completado |
-|  63 | Implementar sistema de "mentoría 1:1" (v1)      | Calendario + video             | pendiente  |
+|  63 | Implementar sistema de "mentoría 1:1" (v1)      | Calendario + video             | completado |
 |  64 | Crear newsletter semanal                        | Automatización + template      | pendiente  |
 |  65 | Implementar notificaciones push (web)           | Notificaciones funcionales     | pendiente  |
 |  66 | Implementar notificaciones por email            | Templates HTML                 | pendiente  |
@@ -675,7 +675,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 63
 
 - id: 63
-- estado: pendiente
+- estado: completado
 - titulo: Implementar sistema de "mentoría 1:1" (v1)
 - objetivo: Solicitud de cita con facilitador para conversación privada
 - entregable: Calendario + video
