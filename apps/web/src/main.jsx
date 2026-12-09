@@ -38,6 +38,10 @@ import {
   normalizeMentoringInput,
   buildMentoringRoomUrl,
 } from './mentoring-utils.js';
+import {
+  formatNewsletterDateRange,
+  normalizeNewsletterPreview,
+} from './newsletter-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -1928,6 +1932,129 @@ function MentoringView({ currentUser, isAuthenticated }) {
   );
 }
 
+function NewsletterView({ currentUser, isAuthenticated }) {
+  const [subscription, setSubscription] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) {
+      setSubscription(null);
+      setPreview(null);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    let active = true;
+    Promise.all([
+      authenticatedRequest('/api/v1/newsletter/subscription', accessToken),
+      authenticatedRequest('/api/v1/newsletter/preview', accessToken),
+    ])
+      .then(([subscriptionData, previewData]) => {
+        if (!active) return;
+        setSubscription(subscriptionData);
+        setPreview(previewData);
+        setErrorMessage('');
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser, isAuthenticated]);
+
+  async function toggleSubscription() {
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    setStatusMessage('');
+    setErrorMessage('');
+    try {
+      const path = subscription?.enabled
+        ? '/api/v1/newsletter/unsubscribe'
+        : '/api/v1/newsletter/subscribe';
+      const updated = await authenticatedRequest(path, accessToken, { method: 'POST' });
+      setSubscription(updated);
+      setStatusMessage(updated.enabled ? 'Suscripción activada.' : 'Suscripción cancelada.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  const normalizedPreview = normalizeNewsletterPreview(preview?.content);
+
+  return (
+    <section
+      aria-labelledby="newsletter-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#eef6ff',
+        borderRadius: '16px',
+        border: '1px solid #cfe1f3',
+      }}
+    >
+      <h2 id="newsletter-title">Newsletter semanal</h2>
+      <p style={{ marginTop: 0, color: '#53657a' }}>
+        Un resumen con próximas sesiones, recursos y la pregunta de la semana.
+      </p>
+
+      {!isAuthenticated ? (
+        <p>Inicia sesión para suscribirte al resumen semanal.</p>
+      ) : (
+        <>
+          <button type="button" onClick={toggleSubscription}>
+            {subscription?.enabled ? 'Cancelar suscripción' : 'Suscribirme'}
+          </button>
+          {statusMessage && <p role="status">{statusMessage}</p>}
+          {errorMessage && <p role="alert">{errorMessage}</p>}
+          {normalizedPreview.period && (
+            <p style={{ color: '#53657a', marginTop: '1rem' }}>
+              Resumen del {formatNewsletterDateRange(
+                normalizedPreview.period.start,
+                normalizedPreview.period.end
+              )}
+            </p>
+          )}
+          {preview?.template?.subject && (
+            <div style={{ display: 'grid', gap: '0.75rem' }}>
+              <h3 style={{ marginBottom: 0 }}>{preview.template.subject}</h3>
+              <div
+                style={{
+                  padding: '1rem',
+                  background: '#fff',
+                  borderRadius: '12px',
+                  border: '1px solid #d4e4f3',
+                }}
+              >
+                <strong>Próximas sesiones</strong>
+                <ul>
+                  {normalizedPreview.sessions.length ? normalizedPreview.sessions.map((session) => (
+                    <li key={session.id}>{session.titulo}</li>
+                  )) : <li>No hay sesiones próximas.</li>}
+                </ul>
+                <strong>Recursos destacados</strong>
+                <ul>
+                  {normalizedPreview.resources.length ? normalizedPreview.resources.map((resource) => (
+                    <li key={resource.id}>{resource.titulo}</li>
+                  )) : <li>Próximamente tendremos recursos nuevos.</li>}
+                </ul>
+                {normalizedPreview.weeklyQuestion && (
+                  <>
+                    <strong>Pregunta de la semana</strong>
+                    <p>{normalizedPreview.weeklyQuestion.pregunta}</p>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -3142,6 +3269,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <MentoringView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <NewsletterView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />

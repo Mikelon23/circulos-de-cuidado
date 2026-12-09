@@ -32,6 +32,7 @@ import { createWeeklyQuestionService } from './weekly-questions.cjs';
 import { createResourceLibraryService } from './resource-library.cjs';
 import { createDailyTipService } from './daily-tips.cjs';
 import { createMentoringService } from './mentoring.cjs';
+import { createNewsletterService } from './newsletter.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -85,6 +86,12 @@ const weeklyQuestionService = createWeeklyQuestionService();
 const resourceLibraryService = createResourceLibraryService();
 const dailyTipService = createDailyTipService();
 const mentoringService = createMentoringService({ facilitatorService });
+const newsletterService = createNewsletterService({
+  userService,
+  sessionService,
+  resourceLibraryService,
+  weeklyQuestionService,
+});
 const waitingQueueService = createWaitingQueueService();
 const circleSuggestionService = createCircleSuggestionService();
 const circleChangeService = createCircleChangeService();
@@ -653,6 +660,57 @@ app.post('/api/v1/mentoring/requests/:id/complete', requireAuth(authService), (r
   try {
     return res.json({
       data: mentoringService.completeRequest(req.params.id, req.auth.sub, req.auth.rol),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/newsletter/subscription', requireAuth(authService), (req, res) => {
+  return res.json({
+    data: newsletterService.getSubscription(req.auth.sub),
+  });
+});
+
+app.post('/api/v1/newsletter/subscribe', requireAuth(authService), (req, res) => {
+  try {
+    return res.status(201).json({
+      data: newsletterService.subscribe(req.auth.sub),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/newsletter/unsubscribe', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: newsletterService.unsubscribe(req.auth.sub),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/newsletter/preview', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: newsletterService.previewNewsletter(
+        req.auth.sub,
+        req.query.now ? new Date(req.query.now) : new Date()
+      ),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/newsletter/send', requireAuth(authService), requireAdmin, (req, res) => {
+  try {
+    return res.json({
+      data: newsletterService.sendWeeklyNewsletter(
+        req.query.now ? new Date(req.query.now) : new Date()
+      ),
     });
   } catch (error) {
     return res.status(400).json({ error: error.message });
