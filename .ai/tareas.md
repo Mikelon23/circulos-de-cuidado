@@ -88,7 +88,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  62 | Implementar "consejo del día"                   | Widget en dashboard            | completado |
 |  63 | Implementar sistema de "mentoría 1:1" (v1)      | Calendario + video             | completado |
 |  64 | Crear newsletter semanal                        | Automatización + template      | completado |
-|  65 | Implementar notificaciones push (web)           | Notificaciones funcionales     | pendiente  |
+|  65 | Implementar notificaciones push (web)           | Notificaciones funcionales     | completado |
 |  66 | Implementar notificaciones por email            | Templates HTML                 | pendiente  |
 |  67 | Implementar preferencias de notificación        | Panel de configuración         | pendiente  |
 |  68 | Implementar "modo no molestar"                  | Toggle + scheduling            | pendiente  |
@@ -695,7 +695,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 65
 
 - id: 65
-- estado: pendiente
+- estado: completado
 - titulo: Implementar notificaciones push (web)
 - objetivo: Service Worker + Push API para recordatorios de sesión, check-in, mensajes
 - entregable: Notificaciones funcionales

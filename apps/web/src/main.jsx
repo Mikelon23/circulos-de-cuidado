@@ -42,6 +42,7 @@ import {
   formatNewsletterDateRange,
   normalizeNewsletterPreview,
 } from './newsletter-utils.js';
+import { isWebPushSupported } from './web-push-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -2055,6 +2056,171 @@ function NewsletterView({ currentUser, isAuthenticated }) {
   );
 }
 
+function PushNotificationsView({ currentUser, isAuthenticated }) {
+  const [subscription, setSubscription] = useState(null);
+  const [notifications, setNotifications] = useState([]);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) {
+      setSubscription(null);
+      setNotifications([]);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+
+    let active = true;
+    Promise.all([
+      authenticatedRequest('/api/v1/web-push/subscription', accessToken),
+      authenticatedRequest('/api/v1/web-push/notifications/me', accessToken),
+    ])
+      .then(([subscriptionData, notificationData]) => {
+        if (!active) return;
+        setSubscription(subscriptionData);
+        setNotifications(notificationData);
+        setErrorMessage('');
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser, isAuthenticated]);
+
+  async function registerPush() {
+    setStatusMessage('');
+    setErrorMessage('');
+    if (!isWebPushSupported()) {
+      setErrorMessage('Este navegador no admite notificaciones push web.');
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    try {
+      await navigator.serviceWorker.register('/sw.js');
+      const registration = await navigator.serviceWorker.ready;
+      const permission =
+        Notification.permission === 'default'
+          ? await Notification.requestPermission()
+          : Notification.permission;
+      if (permission !== 'granted') {
+        setErrorMessage('La autorización de notificaciones fue rechazada.');
+        return;
+      }
+      const pushSubscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: null,
+      });
+      const subscriptionData = await authenticatedRequest(
+        '/api/v1/web-push/subscribe',
+        accessToken,
+        {
+          method: 'POST',
+          body: JSON.stringify(pushSubscription.toJSON()),
+        }
+      );
+      setSubscription(subscriptionData);
+      setStatusMessage('Las notificaciones push quedaron activadas.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  async function unregisterPush() {
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    setStatusMessage('');
+    setErrorMessage('');
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      const pushSubscription = await registration?.pushManager?.getSubscription();
+      if (pushSubscription) await pushSubscription.unsubscribe();
+      const subscriptionData = await authenticatedRequest(
+        '/api/v1/web-push/unsubscribe',
+        accessToken,
+        { method: 'POST' }
+      );
+      setSubscription(subscriptionData);
+      setStatusMessage('Las notificaciones push quedaron desactivadas.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  async function sendTestNotification() {
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    setStatusMessage('');
+    setErrorMessage('');
+    try {
+      await authenticatedRequest('/api/v1/web-push/test', accessToken, {
+        method: 'POST',
+        body: JSON.stringify({ category: 'check-in' }),
+      });
+      setNotifications(await authenticatedRequest('/api/v1/web-push/notifications/me', accessToken));
+      setStatusMessage('Se creó una notificación de prueba.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  if (!isAuthenticated) return null;
+
+  return (
+    <section
+      aria-labelledby="push-notifications-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#f4f8ff',
+        borderRadius: '16px',
+        border: '1px solid #d6e3f3',
+      }}
+    >
+      <h2 id="push-notifications-title">Notificaciones push</h2>
+      <p style={{ marginTop: 0, color: '#53657a' }}>
+        Activa recordatorios de sesiones, check-ins y mensajes del círculo.
+      </p>
+      {!isWebPushSupported() ? (
+        <p role="alert">Este navegador no admite notificaciones push web.</p>
+      ) : (
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          {subscription?.enabled ? (
+            <button type="button" onClick={unregisterPush}>Desactivar</button>
+          ) : (
+            <button type="button" onClick={registerPush}>Activar notificaciones</button>
+          )}
+          <button type="button" onClick={sendTestNotification}>Enviar prueba</button>
+        </div>
+      )}
+      {statusMessage && <p role="status">{statusMessage}</p>}
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+      {notifications.length > 0 && (
+        <div style={{ display: 'grid', gap: '0.75rem', marginTop: '1rem' }}>
+          {notifications.slice(0, 5).map((notification) => (
+            <article
+              key={notification.id}
+              style={{
+                padding: '0.85rem',
+                background: '#fff',
+                borderRadius: '10px',
+                border: '1px solid #d8e5f2',
+              }}
+            >
+              <strong>{notification.title}</strong>
+              <p style={{ marginBottom: 0 }}>{notification.body}</p>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -3273,6 +3439,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <NewsletterView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <PushNotificationsView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />
