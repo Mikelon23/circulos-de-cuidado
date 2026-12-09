@@ -87,7 +87,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  61 | Crear biblioteca de recursos curados            | CMS + categorías               | completado |
 |  62 | Implementar "consejo del día"                   | Widget en dashboard            | completado |
 |  63 | Implementar sistema de "mentoría 1:1" (v1)      | Calendario + video             | completado |
-|  64 | Crear newsletter semanal                        | Automatización + template      | pendiente  |
+|  64 | Crear newsletter semanal                        | Automatización + template      | completado |
 |  65 | Implementar notificaciones push (web)           | Notificaciones funcionales     | pendiente  |
 |  66 | Implementar notificaciones por email            | Templates HTML                 | pendiente  |
 |  67 | Implementar preferencias de notificación        | Panel de configuración         | pendiente  |
@@ -684,7 +684,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 64
 
 - id: 64
-- estado: pendiente
+- estado: completado
 - titulo: Crear newsletter semanal
 - objetivo: Resumen de la comunidad, recursos destacados, próximas sesiones
 - entregable: Automatización + template
