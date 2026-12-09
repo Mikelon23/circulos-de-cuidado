@@ -33,6 +33,7 @@ import { createResourceLibraryService } from './resource-library.cjs';
 import { createDailyTipService } from './daily-tips.cjs';
 import { createMentoringService } from './mentoring.cjs';
 import { createNewsletterService } from './newsletter.cjs';
+import { createWebPushService } from './web-push.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -92,6 +93,7 @@ const newsletterService = createNewsletterService({
   resourceLibraryService,
   weeklyQuestionService,
 });
+const webPushService = createWebPushService();
 const waitingQueueService = createWaitingQueueService();
 const circleSuggestionService = createCircleSuggestionService();
 const circleChangeService = createCircleChangeService();
@@ -715,6 +717,63 @@ app.post('/api/v1/newsletter/send', requireAuth(authService), requireAdmin, (req
   } catch (error) {
     return res.status(400).json({ error: error.message });
   }
+});
+
+app.get('/api/v1/web-push/subscription', requireAuth(authService), (req, res) => {
+  return res.json({
+    data: webPushService.getSubscription(req.auth.sub),
+  });
+});
+
+app.post('/api/v1/web-push/subscribe', requireAuth(authService), (req, res) => {
+  try {
+    return res.status(201).json({
+      data: webPushService.subscribe(req.auth.sub, req.body),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/web-push/unsubscribe', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: webPushService.unsubscribe(req.auth.sub),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/web-push/test', requireAuth(authService), (req, res) => {
+  try {
+    const payload = webPushService.buildReminder(
+      req.body?.category || 'check-in',
+      req.body || {}
+    );
+    return res.status(201).json({
+      data: webPushService.notify(req.auth.sub, payload),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/web-push/reminders/:type', requireAuth(authService), (req, res) => {
+  try {
+    const payload = webPushService.buildReminder(req.params.type, req.body || {});
+    return res.status(201).json({
+      data: webPushService.notify(req.auth.sub, payload),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/web-push/notifications/me', requireAuth(authService), (req, res) => {
+  return res.json({
+    data: webPushService.listNotifications(req.auth.sub),
+  });
 });
 
 app.patch('/api/v1/users/me/profile', requireAuth(authService), (req, res) => {
