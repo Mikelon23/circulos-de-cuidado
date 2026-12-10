@@ -43,6 +43,7 @@ import {
   normalizeNewsletterPreview,
 } from './newsletter-utils.js';
 import { isWebPushSupported } from './web-push-utils.js';
+import { isDoNotDisturbActive } from './do-not-disturb-utils.js';
 import { normalizeEmailRecipient } from './email-notifications-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -2310,6 +2311,128 @@ function EmailNotificationsView({ currentUser, isAuthenticated }) {
   );
 }
 
+function DoNotDisturbView({ currentUser, isAuthenticated }) {
+  const [settings, setSettings] = useState({
+    enabled: false,
+    startTime: '22:00',
+    endTime: '07:00',
+    mutedNow: false,
+  });
+  const [statusMessage, setStatusMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) return;
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    let active = true;
+    authenticatedRequest('/api/v1/do-not-disturb/me', accessToken)
+      .then((data) => {
+        if (active) setSettings(data);
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser, isAuthenticated]);
+
+  async function saveSettings(event) {
+    event.preventDefault();
+    setStatusMessage('');
+    setErrorMessage('');
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    try {
+      const saved = await authenticatedRequest(
+        '/api/v1/do-not-disturb/me',
+        accessToken,
+        {
+          method: 'PUT',
+          body: JSON.stringify(settings),
+        }
+      );
+      setSettings(saved);
+      setStatusMessage('Configuración de silencio guardada.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  if (!isAuthenticated) return null;
+  const mutedNow = isDoNotDisturbActive(settings);
+
+  return (
+    <section
+      aria-labelledby="do-not-disturb-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#f3f6fa',
+        borderRadius: '16px',
+        border: '1px solid #d8e1ec',
+      }}
+    >
+      <h2 id="do-not-disturb-title">Modo no molestar</h2>
+      <p style={{ marginTop: 0, color: '#53657a' }}>
+        Silencia notificaciones push y email durante tu horario de trabajo o descanso.
+      </p>
+      <form onSubmit={saveSettings} style={{ display: 'grid', gap: '0.75rem', maxWidth: '520px' }}>
+        <label>
+          <input
+            type="checkbox"
+            checked={settings.enabled}
+            onChange={(event) =>
+              setSettings((current) => ({
+                ...current,
+                enabled: event.target.checked,
+              }))
+            }
+          />{' '}
+          Activar modo no molestar
+        </label>
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Desde
+            <input
+              type="time"
+              value={settings.startTime}
+              onChange={(event) =>
+                setSettings((current) => ({
+                  ...current,
+                  startTime: event.target.value,
+                }))
+              }
+              required
+            />
+          </label>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Hasta
+            <input
+              type="time"
+              value={settings.endTime}
+              onChange={(event) =>
+                setSettings((current) => ({
+                  ...current,
+                  endTime: event.target.value,
+                }))
+              }
+              required
+            />
+          </label>
+        </div>
+        <button type="submit" style={{ justifySelf: 'start' }}>Guardar horario</button>
+      </form>
+      <p role="status" style={{ marginBottom: 0, fontWeight: 600 }}>
+        Estado actual: {settings.enabled && mutedNow ? 'silenciado' : 'activo'}
+      </p>
+      {statusMessage && <p role="status">{statusMessage}</p>}
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -3536,6 +3659,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <EmailNotificationsView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <DoNotDisturbView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />
