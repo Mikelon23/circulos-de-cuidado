@@ -89,8 +89,8 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  63 | Implementar sistema de "mentoría 1:1" (v1)      | Calendario + video             | completado |
 |  64 | Crear newsletter semanal                        | Automatización + template      | completado |
 |  65 | Implementar notificaciones push (web)           | Notificaciones funcionales     | completado |
-|  66 | Implementar notificaciones por email            | Templates HTML                 | completado |
-|  67 | Implementar preferencias de notificación        | Panel de configuración         | pendiente  |
+|  66 | Implementar notificaciones por email            | Templates HTML                 | pendiente  |
+|  67 | Implementar preferencias de notificación        | Panel de configuración         | completado |
 |  68 | Implementar "modo no molestar"                  | Toggle + scheduling            | pendiente  |
 |  69 | Crear sistema de "nudges" empáticos             | Lógica de empatía              | pendiente  |
 |  70 | Implementar resumen semanal automático          | Email + dashboard              | pendiente  |
@@ -713,7 +713,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 67
 
 - id: 67
-- estado: pendiente
+- estado: completado
 - titulo: Implementar preferencias de notificación
 - objetivo: Usuario configura qué quiere recibir y con qué frecuencia
 - entregable: Panel de configuración
