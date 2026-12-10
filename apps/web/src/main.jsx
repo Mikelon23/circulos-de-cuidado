@@ -43,6 +43,7 @@ import {
   normalizeNewsletterPreview,
 } from './newsletter-utils.js';
 import { isWebPushSupported } from './web-push-utils.js';
+import { normalizeEmailRecipient } from './email-notifications-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -2221,6 +2222,94 @@ function PushNotificationsView({ currentUser, isAuthenticated }) {
   );
 }
 
+function EmailNotificationsView({ currentUser, isAuthenticated }) {
+  const [type, setType] = useState('weekly-summary');
+  const [sessionTitle, setSessionTitle] = useState('');
+  const [scheduledAt, setScheduledAt] = useState('');
+  const [message, setMessage] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  async function submitTestEmail(event) {
+    event.preventDefault();
+    setStatusMessage('');
+    setErrorMessage('');
+    if (!isAuthenticated) {
+      setErrorMessage('Inicia sesión para enviar una prueba.');
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    try {
+      const email = normalizeEmailRecipient(currentUser?.email);
+      await authenticatedRequest('/api/v1/email-notifications/test', accessToken, {
+        method: 'POST',
+        body: JSON.stringify({
+          type,
+          sessionTitle,
+          scheduledAt,
+          message,
+        }),
+      });
+      setStatusMessage(`Plantilla de email preparada para ${email}.`);
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  if (!isAuthenticated) return null;
+
+  return (
+    <section
+      aria-labelledby="email-notifications-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#f7f4ff',
+        borderRadius: '16px',
+        border: '1px solid #ddd5f2',
+      }}
+    >
+      <h2 id="email-notifications-title">Notificaciones por email</h2>
+      <p style={{ marginTop: 0, color: '#53657a' }}>
+        Plantillas HTML y texto para sesiones, resumen semanal y alertas de bienestar.
+      </p>
+      <form onSubmit={submitTestEmail} style={{ display: 'grid', gap: '0.75rem', maxWidth: '680px' }}>
+        <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+          Tipo de email
+          <select value={type} onChange={(event) => setType(event.target.value)}>
+            <option value="weekly-summary">Resumen semanal</option>
+            <option value="session-reminder">Recordatorio de sesión</option>
+            <option value="wellbeing-alert">Alerta de bienestar</option>
+          </select>
+        </label>
+        {type === 'session-reminder' && (
+          <>
+            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+              Sesión
+              <input value={sessionTitle} onChange={(event) => setSessionTitle(event.target.value)} />
+            </label>
+            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+              Fecha
+              <input value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} />
+            </label>
+          </>
+        )}
+        {type === 'wellbeing-alert' && (
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Mensaje
+            <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={3} />
+          </label>
+        )}
+        <button type="submit" style={{ justifySelf: 'start' }}>
+          Preparar plantilla de prueba
+        </button>
+      </form>
+      {statusMessage && <p role="status">{statusMessage}</p>}
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -3443,6 +3532,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <PushNotificationsView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <EmailNotificationsView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />
