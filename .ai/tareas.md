@@ -89,7 +89,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  63 | Implementar sistema de "mentoría 1:1" (v1)      | Calendario + video             | completado |
 |  64 | Crear newsletter semanal                        | Automatización + template      | completado |
 |  65 | Implementar notificaciones push (web)           | Notificaciones funcionales     | completado |
-|  66 | Implementar notificaciones por email            | Templates HTML                 | pendiente  |
+|  66 | Implementar notificaciones por email            | Templates HTML                 | completado |
 |  67 | Implementar preferencias de notificación        | Panel de configuración         | pendiente  |
 |  68 | Implementar "modo no molestar"                  | Toggle + scheduling            | pendiente  |
 |  69 | Crear sistema de "nudges" empáticos             | Lógica de empatía              | pendiente  |
@@ -704,7 +704,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 66
 
 - id: 66
-- estado: pendiente
+- estado: completado
 - titulo: Implementar notificaciones por email
 - objetivo: Recordatorios de sesión, resumen semanal, alertas de bienestar
 - entregable: Templates HTML
