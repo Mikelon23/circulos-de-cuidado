@@ -43,6 +43,11 @@ import {
   normalizeNewsletterPreview,
 } from './newsletter-utils.js';
 import { isWebPushSupported } from './web-push-utils.js';
+import {
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_FREQUENCIES,
+  normalizeNotificationPreferences,
+} from './notification-preferences-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -2221,6 +2226,146 @@ function PushNotificationsView({ currentUser, isAuthenticated }) {
   );
 }
 
+function NotificationPreferencesView({ currentUser, isAuthenticated }) {
+  const [preferences, setPreferences] = useState(null);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) {
+      setPreferences(null);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    let active = true;
+    authenticatedRequest('/api/v1/notification-preferences/me', accessToken)
+      .then((data) => {
+        if (active) setPreferences(normalizeNotificationPreferences(data));
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser, isAuthenticated]);
+
+  function updateChannel(channel, category, enabled) {
+    setPreferences((current) => ({
+      ...current,
+      [channel]: {
+        ...current[channel],
+        [category]: enabled,
+      },
+    }));
+  }
+
+  async function savePreferences(event) {
+    event.preventDefault();
+    setStatusMessage('');
+    setErrorMessage('');
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken || !preferences) return;
+    try {
+      const saved = await authenticatedRequest(
+        '/api/v1/notification-preferences/me',
+        accessToken,
+        {
+          method: 'PUT',
+          body: JSON.stringify(preferences),
+        }
+      );
+      setPreferences(normalizeNotificationPreferences(saved));
+      setStatusMessage('Preferencias guardadas.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  if (!isAuthenticated) return null;
+
+  return (
+    <section
+      aria-labelledby="notification-preferences-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#f7faff',
+        borderRadius: '16px',
+        border: '1px solid #d6e3f3',
+      }}
+    >
+      <h2 id="notification-preferences-title">Preferencias de notificaciones</h2>
+      <p style={{ marginTop: 0, color: '#53657a' }}>
+        Elige qué recibir por push o email y con qué frecuencia.
+      </p>
+      {!preferences ? (
+        <p>Cargando preferencias…</p>
+      ) : (
+        <form onSubmit={savePreferences} style={{ display: 'grid', gap: '1rem' }}>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600, maxWidth: '260px' }}>
+            Frecuencia
+            <select
+              value={preferences.frequency}
+              onChange={(event) =>
+                setPreferences((current) => ({
+                  ...current,
+                  frequency: event.target.value,
+                }))
+              }
+            >
+              {NOTIFICATION_FREQUENCIES.map((frequency) => (
+                <option key={frequency.value} value={frequency.value}>
+                  {frequency.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div style={{ display: 'grid', gap: '0.5rem' }}>
+            {NOTIFICATION_CATEGORIES.map((category) => (
+              <div
+                key={category.id}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(160px, 1fr) repeat(2, minmax(100px, 0.35fr))',
+                  alignItems: 'center',
+                  gap: '1rem',
+                }}
+              >
+                <strong>{category.label}</strong>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={preferences.push[category.id]}
+                    onChange={(event) => updateChannel('push', category.id, event.target.checked)}
+                  />{' '}
+                  Push
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={preferences.email[category.id]}
+                    onChange={(event) => updateChannel('email', category.id, event.target.checked)}
+                  />{' '}
+                  Email
+                </label>
+              </div>
+            ))}
+          </div>
+
+          <button type="submit" style={{ justifySelf: 'start' }}>
+            Guardar preferencias
+          </button>
+        </form>
+      )}
+      {statusMessage && <p role="status">{statusMessage}</p>}
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -3443,6 +3588,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <PushNotificationsView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <NotificationPreferencesView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />

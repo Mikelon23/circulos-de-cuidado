@@ -34,6 +34,7 @@ import { createDailyTipService } from './daily-tips.cjs';
 import { createMentoringService } from './mentoring.cjs';
 import { createNewsletterService } from './newsletter.cjs';
 import { createWebPushService } from './web-push.cjs';
+import { createNotificationPreferencesService } from './notification-preferences.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -94,6 +95,7 @@ const newsletterService = createNewsletterService({
   weeklyQuestionService,
 });
 const webPushService = createWebPushService();
+const notificationPreferencesService = createNotificationPreferencesService();
 const waitingQueueService = createWaitingQueueService();
 const circleSuggestionService = createCircleSuggestionService();
 const circleChangeService = createCircleChangeService();
@@ -774,6 +776,22 @@ app.get('/api/v1/web-push/notifications/me', requireAuth(authService), (req, res
   return res.json({
     data: webPushService.listNotifications(req.auth.sub),
   });
+});
+
+app.get('/api/v1/notification-preferences/me', requireAuth(authService), (req, res) => {
+  return res.json({
+    data: notificationPreferencesService.getPreferences(req.auth.sub),
+  });
+});
+
+app.put('/api/v1/notification-preferences/me', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: notificationPreferencesService.updatePreferences(req.auth.sub, req.body || {}),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
 });
 
 app.patch('/api/v1/users/me/profile', requireAuth(authService), (req, res) => {
