@@ -704,7 +704,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 66
 
 - id: 66
-- estado: pendiente
+- estado: completado
 - titulo: Implementar notificaciones por email
 - objetivo: Recordatorios de sesión, resumen semanal, alertas de bienestar
 - entregable: Templates HTML
