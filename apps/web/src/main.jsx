@@ -2223,35 +2223,58 @@ function PushNotificationsView({ currentUser, isAuthenticated }) {
   );
 }
 
-function EmailNotificationsView({ currentUser, isAuthenticated }) {
-  const [type, setType] = useState('weekly-summary');
-  const [sessionTitle, setSessionTitle] = useState('');
-  const [scheduledAt, setScheduledAt] = useState('');
-  const [message, setMessage] = useState('');
+function NotificationPreferencesView({ currentUser, isAuthenticated }) {
+  const [preferences, setPreferences] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
-  async function submitTestEmail(event) {
-    event.preventDefault();
-    setStatusMessage('');
-    setErrorMessage('');
-    if (!isAuthenticated) {
-      setErrorMessage('Inicia sesión para enviar una prueba.');
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) {
+      setPreferences(null);
       return;
     }
     const accessToken = localStorage.getItem('accessToken');
-    try {
-      const email = normalizeEmailRecipient(currentUser?.email);
-      await authenticatedRequest('/api/v1/email-notifications/test', accessToken, {
-        method: 'POST',
-        body: JSON.stringify({
-          type,
-          sessionTitle,
-          scheduledAt,
-          message,
-        }),
+    if (!accessToken) return;
+    let active = true;
+    authenticatedRequest('/api/v1/notification-preferences/me', accessToken)
+      .then((data) => {
+        if (active) setPreferences(normalizeNotificationPreferences(data));
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
       });
-      setStatusMessage(`Plantilla de email preparada para ${email}.`);
+    return () => {
+      active = false;
+    };
+  }, [currentUser, isAuthenticated]);
+
+  function updateChannel(channel, category, enabled) {
+    setPreferences((current) => ({
+      ...current,
+      [channel]: {
+        ...current[channel],
+        [category]: enabled,
+      },
+    }));
+  }
+
+  async function savePreferences(event) {
+    event.preventDefault();
+    setStatusMessage('');
+    setErrorMessage('');
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken || !preferences) return;
+    try {
+      const saved = await authenticatedRequest(
+        '/api/v1/notification-preferences/me',
+        accessToken,
+        {
+          method: 'PUT',
+          body: JSON.stringify(preferences),
+        }
+      );
+      setPreferences(normalizeNotificationPreferences(saved));
+      setStatusMessage('Preferencias guardadas.');
     } catch (error) {
       setErrorMessage(error.message);
     }
@@ -2261,50 +2284,79 @@ function EmailNotificationsView({ currentUser, isAuthenticated }) {
 
   return (
     <section
-      aria-labelledby="email-notifications-title"
+      aria-labelledby="notification-preferences-title"
       style={{
         margin: '2rem 0',
         padding: '1.5rem',
-        background: '#f7f4ff',
+        background: '#f7faff',
         borderRadius: '16px',
-        border: '1px solid #ddd5f2',
+        border: '1px solid #d6e3f3',
       }}
     >
-      <h2 id="email-notifications-title">Notificaciones por email</h2>
+      <h2 id="notification-preferences-title">Preferencias de notificaciones</h2>
       <p style={{ marginTop: 0, color: '#53657a' }}>
-        Plantillas HTML y texto para sesiones, resumen semanal y alertas de bienestar.
+        Elige qué recibir por push o email y con qué frecuencia.
       </p>
-      <form onSubmit={submitTestEmail} style={{ display: 'grid', gap: '0.75rem', maxWidth: '680px' }}>
-        <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
-          Tipo de email
-          <select value={type} onChange={(event) => setType(event.target.value)}>
-            <option value="weekly-summary">Resumen semanal</option>
-            <option value="session-reminder">Recordatorio de sesión</option>
-            <option value="wellbeing-alert">Alerta de bienestar</option>
-          </select>
-        </label>
-        {type === 'session-reminder' && (
-          <>
-            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
-              Sesión
-              <input value={sessionTitle} onChange={(event) => setSessionTitle(event.target.value)} />
-            </label>
-            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
-              Fecha
-              <input value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} />
-            </label>
-          </>
-        )}
-        {type === 'wellbeing-alert' && (
-          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
-            Mensaje
-            <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={3} />
+      {!preferences ? (
+        <p>Cargando preferencias…</p>
+      ) : (
+        <form onSubmit={savePreferences} style={{ display: 'grid', gap: '1rem' }}>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600, maxWidth: '260px' }}>
+            Frecuencia
+            <select
+              value={preferences.frequency}
+              onChange={(event) =>
+                setPreferences((current) => ({
+                  ...current,
+                  frequency: event.target.value,
+                }))
+              }
+            >
+              {NOTIFICATION_FREQUENCIES.map((frequency) => (
+                <option key={frequency.value} value={frequency.value}>
+                  {frequency.label}
+                </option>
+              ))}
+            </select>
           </label>
-        )}
-        <button type="submit" style={{ justifySelf: 'start' }}>
-          Preparar plantilla de prueba
-        </button>
-      </form>
+
+          <div style={{ display: 'grid', gap: '0.5rem' }}>
+            {NOTIFICATION_CATEGORIES.map((category) => (
+              <div
+                key={category.id}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(160px, 1fr) repeat(2, minmax(100px, 0.35fr))',
+                  alignItems: 'center',
+                  gap: '1rem',
+                }}
+              >
+                <strong>{category.label}</strong>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={preferences.push[category.id]}
+                    onChange={(event) => updateChannel('push', category.id, event.target.checked)}
+                  />{' '}
+                  Push
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={preferences.email[category.id]}
+                    onChange={(event) => updateChannel('email', category.id, event.target.checked)}
+                  />{' '}
+                  Email
+                </label>
+              </div>
+            ))}
+          </div>
+
+          <button type="submit" style={{ justifySelf: 'start' }}>
+            Guardar preferencias
+          </button>
+        </form>
+      )}
       {statusMessage && <p role="status">{statusMessage}</p>}
       {errorMessage && <p role="alert">{errorMessage}</p>}
     </section>
@@ -3658,7 +3710,7 @@ function App() {
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />
-      <EmailNotificationsView
+      <NotificationPreferencesView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />

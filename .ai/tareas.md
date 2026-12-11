@@ -713,7 +713,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 67
 
 - id: 67
-- estado: pendiente
+- estado: completado
 - titulo: Implementar preferencias de notificación
 - objetivo: Usuario configura qué quiere recibir y con qué frecuencia
 - entregable: Panel de configuración

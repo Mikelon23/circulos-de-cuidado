@@ -780,47 +780,17 @@ app.get('/api/v1/web-push/notifications/me', requireAuth(authService), (req, res
   });
 });
 
-app.post('/api/v1/email-notifications/test', requireAuth(authService), (req, res) => {
-  const user = userService.getUserById(req.auth.sub);
-  if (!user?.email) {
-    return res.status(400).json({ error: 'El usuario no tiene un email configurado' });
-  }
-  try {
-    const type = req.body?.type || 'weekly-summary';
-    const payload =
-      type === 'session-reminder'
-        ? { sessionTitle: req.body?.sessionTitle, scheduledAt: req.body?.scheduledAt }
-        : type === 'wellbeing-alert'
-          ? { message: req.body?.message }
-          : {
-              sessions: req.body?.sessions,
-              resources: req.body?.resources,
-              question: req.body?.question,
-            };
-    return res.status(201).json({
-      data: emailNotificationService.sendEmailNotification({
-        to: user.email,
-        type,
-        payload,
-      }),
-    });
-  } catch (error) {
-    return res.status(400).json({ error: error.message });
-  }
+app.get('/api/v1/notification-preferences/me', requireAuth(authService), (req, res) => {
+  return res.json({
+    data: notificationPreferencesService.getPreferences(req.auth.sub),
+  });
 });
 
-app.post('/api/v1/email-notifications/weekly', requireAuth(authService), requireAdmin, (req, res) => {
+app.put('/api/v1/notification-preferences/me', requireAuth(authService), (req, res) => {
   try {
-    const recipients = userService.listUsers().map((user) => user.email).filter(Boolean);
-    const deliveries = recipients.map((email) =>
-      emailNotificationService.sendWeeklySummary({
-        to: email,
-        sessions: req.body?.sessions,
-        resources: req.body?.resources,
-        question: req.body?.question,
-      })
-    );
-    return res.status(201).json({ data: deliveries });
+    return res.json({
+      data: notificationPreferencesService.updatePreferences(req.auth.sub, req.body || {}),
+    });
   } catch (error) {
     return res.status(400).json({ error: error.message });
   }
