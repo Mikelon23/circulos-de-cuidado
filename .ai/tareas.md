@@ -93,7 +93,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  67 | Implementar preferencias de notificación        | Panel de configuración         | pendiente  |
 |  68 | Implementar "modo no molestar"                  | Toggle + scheduling            | completado |
 |  69 | Crear sistema de "nudges" empáticos             | Lógica de empatía              | completado |
-|  70 | Implementar resumen semanal automático          | Email + dashboard              | pendiente  |
+|  70 | Implementar resumen semanal automático          | Email + dashboard              | completado |
 |  71 | Crear panel de facilitador                      | Dashboard dedicado             | pendiente  |
 |  72 | Implementar formación de facilitadores          | LMS básico                     | pendiente  |
 |  73 | Implementar supervisión de facilitadores        | Sala de supervisión            | pendiente  |
@@ -740,7 +740,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 70
 
 - id: 70
-- estado: pendiente
+- estado: completado
 - titulo: Implementar resumen semanal automático
 - objetivo: "Esta semana en tu círculo: 2 sesiones, 12 mensajes, tu bienestar: 6.2"
 - entregable: Email + dashboard

@@ -38,6 +38,7 @@ import { createEmailNotificationService } from './email-notifications.cjs';
 import { createDoNotDisturbService } from './do-not-disturb.cjs';
 import { createNotificationPreferencesService } from './notification-preferences.cjs';
 import { createEmpathicNudgesService } from './empathic-nudges.cjs';
+import { createWeeklySummaryService } from './weekly-summary.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -105,6 +106,13 @@ const empathicNudgesService = createEmpathicNudgesService({
   checkInService: checkInEmotionalService,
   preferencesService: notificationPreferencesService,
   doNotDisturbService,
+});
+const weeklySummaryService = createWeeklySummaryService({
+  sessionService,
+  messageService,
+  wellbeingDashboardService,
+  circleService,
+  memberService: circleMemberService,
 });
 const waitingQueueService = createWaitingQueueService();
 const circleSuggestionService = createCircleSuggestionService();
@@ -855,6 +863,44 @@ app.post('/api/v1/nudges/:id/dismiss', requireAuth(authService), (req, res) => {
         req.params.id,
         req.query.now ? new Date(req.query.now) : new Date()
       ),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/circles/:id/weekly-summary', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: weeklySummaryService.getSummary(req.params.id, req.auth.sub, {
+        role: req.auth.rol,
+        now: req.query.now,
+      }),
+    });
+  } catch (error) {
+    const status = error.message.includes('miembro activo') ? 403 : 400;
+    return res.status(status).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/circles/:id/weekly-summary/generate', requireAuth(authService), (req, res) => {
+  try {
+    return res.status(201).json({
+      data: weeklySummaryService.generateAndStore(req.params.id, req.auth.sub, {
+        role: req.auth.rol,
+        now: req.query.now,
+      }),
+    });
+  } catch (error) {
+    const status = error.message.includes('miembro activo') ? 403 : 400;
+    return res.status(status).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/circles/:id/weekly-summary/history', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: weeklySummaryService.listHistory(req.params.id, req.auth.sub),
     });
   } catch (error) {
     return res.status(400).json({ error: error.message });
