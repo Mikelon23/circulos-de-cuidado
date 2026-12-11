@@ -45,6 +45,7 @@ import {
 import { isWebPushSupported } from './web-push-utils.js';
 import { isDoNotDisturbActive } from './do-not-disturb-utils.js';
 import { normalizeEmailRecipient } from './email-notifications-utils.js';
+import { buildEmpathicNudge } from './empathic-nudges-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -2485,6 +2486,78 @@ function DoNotDisturbView({ currentUser, isAuthenticated }) {
   );
 }
 
+function EmpathicNudgeView({ currentUser, isAuthenticated }) {
+  const [nudge, setNudge] = useState(null);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) {
+      setNudge(null);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    let active = true;
+    authenticatedRequest('/api/v1/nudges/me', accessToken)
+      .then((data) => {
+        if (active) setNudge(data);
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser, isAuthenticated]);
+
+  async function dismissNudge() {
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken || !nudge) return;
+    try {
+      await authenticatedRequest(
+        `/api/v1/nudges/${encodeURIComponent(nudge.id)}/dismiss`,
+        accessToken,
+        { method: 'POST' }
+      );
+      setNudge(null);
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  if (!isAuthenticated || (!nudge && !errorMessage)) return null;
+
+  return (
+    <section
+      aria-labelledby="empathic-nudge-title"
+      style={{
+        margin: '1.5rem 0',
+        padding: '1.25rem',
+        background: '#fffaf0',
+        borderRadius: '16px',
+        border: '1px solid #ecd9a8',
+      }}
+    >
+      <h2 id="empathic-nudge-title" style={{ marginTop: 0 }}>Un recordatorio amable</h2>
+      {nudge ? (
+        <>
+          <p>{nudge.message || buildEmpathicNudge(nudge.elapsedDays)}</p>
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <button type="button" onClick={() => window.location.assign('/')}>
+              Hacer check-in
+            </button>
+            <button type="button" onClick={dismissNudge}>
+              Ahora no
+            </button>
+          </div>
+        </>
+      ) : (
+        errorMessage && <p role="alert">{errorMessage}</p>
+      )}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -3715,6 +3788,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <DoNotDisturbView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <EmpathicNudgeView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />

@@ -36,6 +36,8 @@ import { createNewsletterService } from './newsletter.cjs';
 import { createWebPushService } from './web-push.cjs';
 import { createEmailNotificationService } from './email-notifications.cjs';
 import { createDoNotDisturbService } from './do-not-disturb.cjs';
+import { createNotificationPreferencesService } from './notification-preferences.cjs';
+import { createEmpathicNudgesService } from './empathic-nudges.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -98,6 +100,12 @@ const newsletterService = createNewsletterService({
 const webPushService = createWebPushService();
 const emailNotificationService = createEmailNotificationService();
 const doNotDisturbService = createDoNotDisturbService();
+const notificationPreferencesService = createNotificationPreferencesService();
+const empathicNudgesService = createEmpathicNudgesService({
+  checkInService: checkInEmotionalService,
+  preferencesService: notificationPreferencesService,
+  doNotDisturbService,
+});
 const waitingQueueService = createWaitingQueueService();
 const circleSuggestionService = createCircleSuggestionService();
 const circleChangeService = createCircleChangeService();
@@ -822,6 +830,31 @@ app.put('/api/v1/do-not-disturb/me', requireAuth(authService), (req, res) => {
         ...settings,
         mutedNow: doNotDisturbService.isMuted(req.auth.sub),
       },
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/nudges/me', requireAuth(authService), (req, res) => {
+  try {
+    const nudge = empathicNudgesService.getNudge(req.auth.sub, {
+      now: req.query.now,
+    });
+    return res.json({ data: nudge });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/nudges/:id/dismiss', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: empathicNudgesService.dismissNudge(
+        req.auth.sub,
+        req.params.id,
+        req.query.now ? new Date(req.query.now) : new Date()
+      ),
     });
   } catch (error) {
     return res.status(400).json({ error: error.message });
