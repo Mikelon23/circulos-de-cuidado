@@ -34,7 +34,8 @@ import { createDailyTipService } from './daily-tips.cjs';
 import { createMentoringService } from './mentoring.cjs';
 import { createNewsletterService } from './newsletter.cjs';
 import { createWebPushService } from './web-push.cjs';
-import { createNotificationPreferencesService } from './notification-preferences.cjs';
+import { createEmailNotificationService } from './email-notifications.cjs';
+import { createDoNotDisturbService } from './do-not-disturb.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -95,7 +96,8 @@ const newsletterService = createNewsletterService({
   weeklyQuestionService,
 });
 const webPushService = createWebPushService();
-const notificationPreferencesService = createNotificationPreferencesService();
+const emailNotificationService = createEmailNotificationService();
+const doNotDisturbService = createDoNotDisturbService();
 const waitingQueueService = createWaitingQueueService();
 const circleSuggestionService = createCircleSuggestionService();
 const circleChangeService = createCircleChangeService();
@@ -788,6 +790,38 @@ app.put('/api/v1/notification-preferences/me', requireAuth(authService), (req, r
   try {
     return res.json({
       data: notificationPreferencesService.updatePreferences(req.auth.sub, req.body || {}),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/email-notifications', requireAuth(authService), requireAdmin, (_req, res) => {
+  res.json({ data: emailNotificationService.listDeliveries() });
+});
+
+app.get('/api/v1/do-not-disturb/me', requireAuth(authService), (req, res) => {
+  try {
+    const settings = doNotDisturbService.getSettings(req.auth.sub);
+    return res.json({
+      data: {
+        ...settings,
+        mutedNow: doNotDisturbService.isMuted(req.auth.sub),
+      },
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.put('/api/v1/do-not-disturb/me', requireAuth(authService), (req, res) => {
+  try {
+    const settings = doNotDisturbService.updateSettings(req.auth.sub, req.body || {});
+    return res.json({
+      data: {
+        ...settings,
+        mutedNow: doNotDisturbService.isMuted(req.auth.sub),
+      },
     });
   } catch (error) {
     return res.status(400).json({ error: error.message });
