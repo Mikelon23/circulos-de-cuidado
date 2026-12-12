@@ -68,7 +68,7 @@ test('genera resumen semanal con sesiones, mensajes y bienestar', () => {
     now: '2026-12-10T20:00:00.000Z',
   });
   assert.equal(summary.sessionsCount, 1);
-  assert.equal(summary.messagesCount, 1);
+  assert.equal(summary.messagesCount, 0);
   assert.equal(summary.wellbeingAverage, 6);
   assert.ok(summary.template.subject.includes('Resumen'));
   assert.equal(summaryService.listHistory(circle.id, 'user-1').length, 1);

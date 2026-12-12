@@ -39,6 +39,7 @@ import { createDoNotDisturbService } from './do-not-disturb.cjs';
 import { createNotificationPreferencesService } from './notification-preferences.cjs';
 import { createEmpathicNudgesService } from './empathic-nudges.cjs';
 import { createWeeklySummaryService } from './weekly-summary.cjs';
+import { createFacilitatorDashboardService } from './facilitator-dashboard.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -143,6 +144,14 @@ const adminDashboardService = createAdminDashboardService({
   facilitatorService,
   abandonmentAlertService,
   riskAlertService,
+});
+const facilitatorDashboardService = createFacilitatorDashboardService({
+  facilitatorService,
+  circleService,
+  memberService: circleMemberService,
+  sessionService,
+  riskAlertService,
+  abandonmentAlertService,
 });
 
 app.use(createCorsMiddleware());
@@ -1510,6 +1519,18 @@ app.delete('/api/v1/facilitators/:id', (req, res) => {
     res.json({ data: deleted });
   } catch (error) {
     res.status(404).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/facilitator/dashboard', requireAuth(authService), (req, res) => {
+  try {
+    const dashboard = facilitatorDashboardService.getDashboard(req.auth.sub, {
+      now: req.query.now,
+    });
+    return res.json({ data: dashboard });
+  } catch (error) {
+    const status = error.message.includes('facilitador') ? 403 : 400;
+    return res.status(status).json({ error: error.message });
   }
 });
 
