@@ -47,6 +47,10 @@ import { isDoNotDisturbActive } from './do-not-disturb-utils.js';
 import { normalizeEmailRecipient } from './email-notifications-utils.js';
 import { buildEmpathicNudge } from './empathic-nudges-utils.js';
 import { formatWeeklySummary } from './weekly-summary-utils.js';
+import {
+  formatFacilitatorSessionDate,
+  filterFacilitatorAlerts,
+} from './facilitator-dashboard-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -2709,6 +2713,138 @@ function WeeklySummaryView({ currentUser, isAuthenticated }) {
   );
 }
 
+function FacilitatorDashboardView({ currentUser, isAuthenticated }) {
+  const [dashboard, setDashboard] = useState(null);
+  const [circleFilter, setCircleFilter] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) {
+      setDashboard(null);
+      return;
+    }
+    if (currentUser.rol !== 'facilitador' && currentUser.rol !== 'admin') {
+      setDashboard(null);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    let active = true;
+    authenticatedRequest('/api/v1/facilitator/dashboard', accessToken)
+      .then((data) => {
+        if (!active) return;
+        setDashboard(data);
+        setCircleFilter('');
+        setErrorMessage('');
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser, isAuthenticated]);
+
+  if (!isAuthenticated) return null;
+  if (currentUser?.rol !== 'facilitador' && currentUser?.rol !== 'admin') return null;
+
+  return (
+    <section
+      aria-labelledby="facilitator-dashboard-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#f4f8ff',
+        borderRadius: '16px',
+        border: '1px solid #d7e3f4',
+      }}
+    >
+      <h2 id="facilitator-dashboard-title">Panel de facilitador</h2>
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+      {!dashboard ? (
+        <p>Cargando tus círculos y próximas sesiones…</p>
+      ) : (
+        <>
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+            <StatCard label="Círculos" value={dashboard.stats.circlesCount} />
+            <StatCard label="Miembros activos" value={dashboard.stats.activeMembersCount} tone="#edf9f0" />
+            <StatCard label="Próximas sesiones" value={dashboard.stats.upcomingSessionsCount} tone="#fff5de" />
+            <StatCard label="Alertas de riesgo" value={dashboard.stats.riskAlertsCount} tone="#ffe6e6" />
+            <StatCard label="Alertas de abandono" value={dashboard.stats.abandonmentAlertsCount} tone="#f5ebff" />
+          </div>
+
+          {dashboard.circles.length > 1 && (
+            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600, maxWidth: '360px' }}>
+              Círculo
+              <select value={circleFilter} onChange={(event) => setCircleFilter(event.target.value)}>
+                <option value="">Todos</option>
+                {dashboard.circles.map((circle) => (
+                  <option key={circle.id} value={circle.id}>{circle.nombre}</option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <div style={{ display: 'grid', gap: '0.75rem', marginTop: '1rem' }}>
+            {dashboard.circles
+              .filter((circle) => !circleFilter || circle.id === circleFilter)
+              .map((circle) => (
+                <article
+                  key={circle.id}
+                  style={{
+                    padding: '1rem',
+                    background: '#fff',
+                    borderRadius: '12px',
+                    border: '1px solid #d7e3f4',
+                  }}
+                >
+                  <h3 style={{ marginTop: 0 }}>{circle.nombre}</h3>
+                  <p style={{ color: '#53657a', marginTop: 0 }}>
+                    {circle.tema || 'Sin tema'} · {circle.members.length} miembros activos
+                  </p>
+                  <strong>Próximas sesiones</strong>
+                  {circle.upcomingSessions.length ? (
+                    <ul>
+                      {circle.upcomingSessions.slice(0, 5).map((session) => (
+                        <li key={session.id}>
+                          {session.titulo} · {formatFacilitatorSessionDate(session.fechaProgramada)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p style={{ color: '#53657a' }}>No hay sesiones próximas.</p>
+                  )}
+                </article>
+              ))}
+          </div>
+
+          <div style={{ display: 'grid', gap: '0.75rem', marginTop: '1rem' }}>
+            <h3 style={{ marginBottom: 0 }}>Guiones y alertas</h3>
+            {filterFacilitatorAlerts(dashboard.alerts.risk, circleFilter).length ? (
+              filterFacilitatorAlerts(dashboard.alerts.risk, circleFilter).map((alert) => (
+                <article key={alert.id} style={{ padding: '0.85rem', background: '#fff4f4', borderRadius: '10px' }}>
+                  <strong>Riesgo emocional:</strong> {alert.mensaje || alert.memberId}
+                </article>
+              ))
+            ) : (
+              <p style={{ color: '#53657a' }}>No hay alertas de riesgo pendientes.</p>
+            )}
+            {filterFacilitatorAlerts(dashboard.alerts.abandonment, circleFilter).length ? (
+              filterFacilitatorAlerts(dashboard.alerts.abandonment, circleFilter).map((alert) => (
+                <article key={alert.id} style={{ padding: '0.85rem', background: '#fff8e8', borderRadius: '10px' }}>
+                  <strong>Abandono:</strong> {alert.mensaje || alert.memberId}
+                </article>
+              ))
+            ) : (
+              <p style={{ color: '#53657a' }}>No hay alertas de abandono pendientes.</p>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -3943,6 +4079,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <EmpathicNudgeView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <FacilitatorDashboardView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />

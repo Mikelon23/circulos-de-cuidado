@@ -94,7 +94,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  68 | Implementar "modo no molestar"                  | Toggle + scheduling            | completado |
 |  69 | Crear sistema de "nudges" empáticos             | Lógica de empatía              | completado |
 |  70 | Implementar resumen semanal automático          | Email + dashboard              | completado |
-|  71 | Crear panel de facilitador                      | Dashboard dedicado             | pendiente  |
+|  71 | Crear panel de facilitador                      | Dashboard dedicado             | completado |
 |  72 | Implementar formación de facilitadores          | LMS básico                     | pendiente  |
 |  73 | Implementar supervisión de facilitadores        | Sala de supervisión            | pendiente  |
 |  74 | Crear sistema de calificación de facilitadores  | Rating + reviews               | pendiente  |
@@ -751,7 +751,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 71
 
 - id: 71
-- estado: pendiente
+- estado: completado
 - titulo: Crear panel de facilitador
 - objetivo: Vista de sus círculos, miembros, próximas sesiones, guiones, alertas de riesgo
 - entregable: Dashboard dedicado
