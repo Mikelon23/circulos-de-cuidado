@@ -46,6 +46,7 @@ import { isWebPushSupported } from './web-push-utils.js';
 import { isDoNotDisturbActive } from './do-not-disturb-utils.js';
 import { normalizeEmailRecipient } from './email-notifications-utils.js';
 import { buildEmpathicNudge } from './empathic-nudges-utils.js';
+import { formatWeeklySummary } from './weekly-summary-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -2558,6 +2559,156 @@ function EmpathicNudgeView({ currentUser, isAuthenticated }) {
   );
 }
 
+function WeeklySummaryView({ currentUser, isAuthenticated }) {
+  const [circles, setCircles] = useState([]);
+  const [circleId, setCircleId] = useState('');
+  const [summary, setSummary] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) {
+      setCircles([]);
+      setSummary(null);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+
+    Promise.all([
+      authenticatedRequest('/api/v1/circles', accessToken),
+      authenticatedRequest('/api/v1/circle-members', accessToken),
+    ])
+      .then(([allCircles, members]) => {
+        const activeIds = new Set(
+          members
+            .filter((member) => member.usuarioId === currentUser.id && member.estado === 'activo')
+            .map((member) => member.circleId)
+        );
+        const available = allCircles.filter(
+          (circle) => currentUser.rol === 'admin' || activeIds.has(circle.id)
+        );
+        setCircles(available);
+        setCircleId((current) =>
+          available.some((circle) => circle.id === current) ? current : available[0]?.id || ''
+        );
+      })
+      .catch((error) => setErrorMessage(error.message));
+  }, [currentUser, isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !circleId) {
+      setSummary(null);
+      setHistory([]);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    let active = true;
+    authenticatedRequest(
+      `/api/v1/circles/${encodeURIComponent(circleId)}/weekly-summary`,
+      accessToken
+    )
+      .then((data) => {
+        if (!active) return;
+        setSummary(data);
+        setErrorMessage('');
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    authenticatedRequest(
+      `/api/v1/circles/${encodeURIComponent(circleId)}/weekly-summary/history`,
+      accessToken
+    )
+      .then((data) => {
+        if (active) setHistory(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [circleId, isAuthenticated]);
+
+  async function generateSummary() {
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken || !circleId) return;
+    setErrorMessage('');
+    try {
+      const generated = await authenticatedRequest(
+        `/api/v1/circles/${encodeURIComponent(circleId)}/weekly-summary/generate`,
+        accessToken,
+        { method: 'POST' }
+      );
+      setSummary(generated);
+      setHistory(await authenticatedRequest(
+        `/api/v1/circles/${encodeURIComponent(circleId)}/weekly-summary/history`,
+        accessToken
+      ));
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  if (!isAuthenticated) return null;
+
+  return (
+    <section
+      aria-labelledby="weekly-summary-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#eef7f4',
+        borderRadius: '16px',
+        border: '1px solid #cfe5dc',
+      }}
+    >
+      <h2 id="weekly-summary-title">Resumen semanal automático</h2>
+      {!circles.length ? (
+        <p>Aún no perteneces a un círculo activo.</p>
+      ) : (
+        <>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600, maxWidth: '360px' }}>
+            Círculo
+            <select value={circleId} onChange={(event) => setCircleId(event.target.value)}>
+              {circles.map((circle) => (
+                <option key={circle.id} value={circle.id}>{circle.nombre}</option>
+              ))}
+            </select>
+          </label>
+          <button type="button" onClick={generateSummary} style={{ marginTop: '1rem' }}>
+            Generar resumen
+          </button>
+          {errorMessage && <p role="alert">{errorMessage}</p>}
+          {summary && (
+            <div
+              style={{
+                marginTop: '1rem',
+                padding: '1rem',
+                background: '#fff',
+                borderRadius: '12px',
+                border: '1px solid #d5e8df',
+              }}
+            >
+              <strong>{formatWeeklySummary(summary)}</strong>
+              {summary.template?.html && (
+                <p style={{ color: '#53657a', marginBottom: 0 }}>
+                  Plantilla email lista para enviar.
+                </p>
+              )}
+            </div>
+          )}
+          {history.length > 0 && (
+            <p style={{ color: '#53657a', marginBottom: 0 }}>
+              Últimos resúmenes generados: {history.length}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -3792,6 +3943,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <EmpathicNudgeView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <WeeklySummaryView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />
