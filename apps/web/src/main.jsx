@@ -52,6 +52,7 @@ import {
   filterFacilitatorAlerts,
 } from './facilitator-dashboard-utils.js';
 import { calculateTrainingProgress } from './facilitator-training-utils.js';
+import { normalizeSupervisionInput, buildSupervisionRoomUrl } from './facilitator-supervision-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -2975,6 +2976,211 @@ function FacilitatorTrainingView({ currentUser, isAuthenticated }) {
   );
 }
 
+function FacilitatorSupervisionView({ currentUser, isAuthenticated }) {
+  const [sessions, setSessions] = useState([]);
+  const [facilitators, setFacilitators] = useState([]);
+  const [titulo, setTitulo] = useState('');
+  const [fecha, setFecha] = useState(
+    toLocalDateTimeInput(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000))
+  );
+  const [duracionMinutos, setDuracionMinutos] = useState('60');
+  const [participantes, setParticipantes] = useState([]);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) {
+      setSessions([]);
+      setFacilitators([]);
+      return;
+    }
+    if (currentUser.rol !== 'facilitador' && currentUser.rol !== 'admin') {
+      setSessions([]);
+      setFacilitators([]);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    let active = true;
+    Promise.all([
+      authenticatedRequest('/api/v1/facilitator/supervisions', accessToken),
+      authenticatedRequest('/api/v1/facilitators', accessToken),
+    ])
+      .then(([sessionList, facilitatorList]) => {
+        if (!active) return;
+        setSessions(sessionList);
+        setFacilitators(
+          facilitatorList.filter(
+            (facilitator) =>
+              facilitator.usuarioId !== currentUser.id && facilitator.activo !== false
+          )
+        );
+        setErrorMessage('');
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser, isAuthenticated]);
+
+  async function createSupervision(event) {
+    event.preventDefault();
+    setStatusMessage('');
+    setErrorMessage('');
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    try {
+      const payload = normalizeSupervisionInput({
+        titulo,
+        fecha: new Date(fecha).toISOString(),
+        duracionMinutos: Number(duracionMinutos),
+        participantes,
+      });
+      await authenticatedRequest('/api/v1/facilitator/supervisions', accessToken, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setTitulo('');
+      setParticipantes([]);
+      setStatusMessage('Supervisión mensual agendada.');
+      setSessions(await authenticatedRequest('/api/v1/facilitator/supervisions', accessToken));
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  async function updateState(sessionId, state) {
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    setStatusMessage('');
+    setErrorMessage('');
+    try {
+      await authenticatedRequest(
+        `/api/v1/facilitator/supervisions/${encodeURIComponent(sessionId)}/state`,
+        accessToken,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ state }),
+        }
+      );
+      setSessions(await authenticatedRequest('/api/v1/facilitator/supervisions', accessToken));
+      setStatusMessage('Estado actualizado.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  if (!isAuthenticated) return null;
+  if (currentUser?.rol !== 'facilitador' && currentUser?.rol !== 'admin') return null;
+
+  return (
+    <section
+      aria-labelledby="facilitator-supervision-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#f7f4ff',
+        borderRadius: '16px',
+        border: '1px solid #ddd5f1',
+      }}
+    >
+      <h2 id="facilitator-supervision-title">Supervisión de facilitadores</h2>
+      <p style={{ marginTop: 0, color: '#53657a' }}>
+        Agenda sesiones grupales mensuales para compartir casos, límites y aprendizaje.
+      </p>
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+      {statusMessage && <p role="status">{statusMessage}</p>}
+
+      <form onSubmit={createSupervision} style={{ display: 'grid', gap: '0.75rem', maxWidth: '680px' }}>
+        <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+          Título
+          <input value={titulo} onChange={(event) => setTitulo(event.target.value)} required />
+        </label>
+        <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+          Fecha
+          <input
+            type="datetime-local"
+            value={fecha}
+            onChange={(event) => setFecha(event.target.value)}
+            required
+          />
+        </label>
+        <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+          Duración
+          <select value={duracionMinutos} onChange={(event) => setDuracionMinutos(event.target.value)}>
+            <option value="60">60 minutos</option>
+            <option value="90">90 minutos</option>
+            <option value="120">120 minutos</option>
+          </select>
+        </label>
+        {facilitators.length > 0 && (
+          <fieldset style={{ border: '1px solid #ddd5f1', borderRadius: '10px' }}>
+            <legend>Participantes adicionales</legend>
+            {facilitators.map((facilitator) => (
+              <label key={facilitator.id} style={{ display: 'block', margin: '0.5rem' }}>
+                <input
+                  type="checkbox"
+                  checked={participantes.includes(facilitator.usuarioId)}
+                  onChange={(event) =>
+                    setParticipantes((current) =>
+                      event.target.checked
+                        ? [...new Set([...current, facilitator.usuarioId])]
+                        : current.filter((id) => id !== facilitator.usuarioId)
+                    )
+                  }
+                />{' '}
+                Facilitador {facilitator.usuarioId}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <button type="submit" style={{ justifySelf: 'start' }}>Agendar supervisión</button>
+      </form>
+
+      <div style={{ display: 'grid', gap: '0.75rem', marginTop: '1.25rem' }}>
+        <h3 style={{ marginBottom: 0 }}>Próximas supervisiones</h3>
+        {!sessions.length ? (
+          <p>No tienes supervisiones agendadas.</p>
+        ) : sessions.map((session) => {
+          const roomUrl = buildSupervisionRoomUrl(session.roomName);
+          return (
+            <article
+              key={session.id}
+              style={{
+                padding: '1rem',
+                background: '#fff',
+                borderRadius: '12px',
+                border: '1px solid #ddd5f1',
+              }}
+            >
+              <strong>{session.titulo}</strong>
+              <p style={{ color: '#53657a', marginBottom: '0.35rem' }}>
+                {new Date(session.fecha).toLocaleString('es-ES')} · {session.duracionMinutos} minutos
+              </p>
+              <p style={{ marginTop: 0 }}>Estado: {session.estado}</p>
+              {session.estado === 'programada' && (
+                <button type="button" onClick={() => updateState(session.id, 'en_curso')}>
+                  Iniciar supervisión
+                </button>
+              )}
+              {session.estado === 'en_curso' && (
+                <button type="button" onClick={() => updateState(session.id, 'finalizada')}>
+                  Finalizar
+                </button>
+              )}
+              {session.estado !== 'cancelada' && session.estado !== 'finalizada' && roomUrl && (
+                <a href={roomUrl} style={{ marginLeft: '0.75rem' }}>Abrir sala</a>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -4217,6 +4423,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <FacilitatorTrainingView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <FacilitatorSupervisionView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />
