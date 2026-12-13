@@ -51,6 +51,7 @@ import {
   formatFacilitatorSessionDate,
   filterFacilitatorAlerts,
 } from './facilitator-dashboard-utils.js';
+import { calculateTrainingProgress } from './facilitator-training-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -2845,6 +2846,135 @@ function FacilitatorDashboardView({ currentUser, isAuthenticated }) {
   );
 }
 
+function FacilitatorTrainingView({ currentUser, isAuthenticated }) {
+  const [modules, setModules] = useState([]);
+  const [progress, setProgress] = useState({
+    completedCount: 0,
+    total: 0,
+    percentage: 0,
+  });
+  const [errorMessage, setErrorMessage] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) {
+      setModules([]);
+      return;
+    }
+    if (currentUser.rol !== 'facilitador' && currentUser.rol !== 'admin') {
+      setModules([]);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    let active = true;
+    authenticatedRequest('/api/v1/facilitator/training/modules', accessToken)
+      .then((data) => {
+        if (!active) return;
+        setModules(data.modules);
+        setProgress(data.progress);
+        setErrorMessage('');
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser, isAuthenticated]);
+
+  async function completeModule(moduleId) {
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    setStatusMessage('');
+    setErrorMessage('');
+    try {
+      const updatedProgress = await authenticatedRequest(
+        `/api/v1/facilitator/training/modules/${encodeURIComponent(moduleId)}/complete`,
+        accessToken,
+        { method: 'POST' }
+      );
+      setProgress(updatedProgress);
+      setModules((current) =>
+        current.map((module) =>
+          module.id === moduleId ? { ...module, completed: true } : module
+        )
+      );
+      setStatusMessage('Módulo completado.');
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  if (!isAuthenticated) return null;
+  if (currentUser?.rol !== 'facilitador' && currentUser?.rol !== 'admin') return null;
+
+  const calculated = calculateTrainingProgress(modules);
+
+  return (
+    <section
+      aria-labelledby="facilitator-training-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#f4faf7',
+        borderRadius: '16px',
+        border: '1px solid #d2e7db',
+      }}
+    >
+      <h2 id="facilitator-training-title">Formación de facilitadores</h2>
+      <p style={{ marginTop: 0, color: '#53657a' }}>
+        Recorrido básico para acompañar con escucha, límites y seguridad.
+      </p>
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+      {statusMessage && <p role="status">{statusMessage}</p>}
+      <p style={{ fontWeight: 600 }}>
+        Progreso: {calculated.completedCount} de {calculated.total} módulos ({calculated.percentage}%)
+      </p>
+      <progress
+        aria-label="Progreso de formación"
+        value={calculated.percentage}
+        max="100"
+        style={{ width: '100%', marginBottom: '1rem' }}
+      />
+      <div style={{ display: 'grid', gap: '0.75rem' }}>
+        {modules.map((module) => (
+          <article
+            key={module.id}
+            style={{
+              padding: '1rem',
+              background: '#fff',
+              borderRadius: '12px',
+              border: module.completed ? '2px solid #68a78d' : '1px solid #d6e4dc',
+            }}
+          >
+            <h3 style={{ marginTop: 0 }}>{module.title}</h3>
+            <p style={{ color: '#53657a' }}>{module.description}</p>
+            <strong>{module.durationMinutes} minutos</strong>
+            <ul>
+              {module.lessons.map((lesson) => (
+                <li key={lesson}>{lesson}</li>
+              ))}
+            </ul>
+            {module.completed ? (
+              <p role="status" style={{ fontWeight: 600, color: '#2d6b4f' }}>
+                Completado
+              </p>
+            ) : (
+              <button type="button" onClick={() => completeModule(module.id)}>
+                Marcar como completado
+              </button>
+            )}
+          </article>
+        ))}
+      </div>
+      {progress.completedCount !== calculated.completedCount && (
+        <p role="status">Progreso actualizado.</p>
+      )}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -4083,6 +4213,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <FacilitatorDashboardView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <FacilitatorTrainingView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />

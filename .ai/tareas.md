@@ -95,7 +95,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  69 | Crear sistema de "nudges" empáticos             | Lógica de empatía              | completado |
 |  70 | Implementar resumen semanal automático          | Email + dashboard              | completado |
 |  71 | Crear panel de facilitador                      | Dashboard dedicado             | completado |
-|  72 | Implementar formación de facilitadores          | LMS básico                     | pendiente  |
+|  72 | Implementar formación de facilitadores          | LMS básico                     | completado |
 |  73 | Implementar supervisión de facilitadores        | Sala de supervisión            | pendiente  |
 |  74 | Crear sistema de calificación de facilitadores  | Rating + reviews               | pendiente  |
 |  75 | Implementar reportes de impacto                 | Dashboard de impacto           | pendiente  |
@@ -760,7 +760,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 72
 
 - id: 72
-- estado: pendiente
+- estado: completado
 - titulo: Implementar formación de facilitadores
 - objetivo: Módulos: escucha activa, manejo de crisis, límites éticos, uso de la plataforma
 - entregable: LMS básico
