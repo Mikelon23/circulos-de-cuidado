@@ -40,6 +40,7 @@ import { createNotificationPreferencesService } from './notification-preferences
 import { createEmpathicNudgesService } from './empathic-nudges.cjs';
 import { createWeeklySummaryService } from './weekly-summary.cjs';
 import { createFacilitatorDashboardService } from './facilitator-dashboard.cjs';
+import { createFacilitatorTrainingService } from './facilitator-training.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -114,6 +115,9 @@ const weeklySummaryService = createWeeklySummaryService({
   wellbeingDashboardService,
   circleService,
   memberService: circleMemberService,
+});
+const facilitatorTrainingService = createFacilitatorTrainingService({
+  facilitatorService,
 });
 const waitingQueueService = createWaitingQueueService();
 const circleSuggestionService = createCircleSuggestionService();
@@ -1533,6 +1537,38 @@ app.get('/api/v1/facilitator/dashboard', requireAuth(authService), (req, res) =>
     return res.status(status).json({ error: error.message });
   }
 });
+
+app.get('/api/v1/facilitator/training/modules', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: {
+        modules: facilitatorTrainingService.getModules(req.auth.sub),
+        progress: facilitatorTrainingService.getProgress(req.auth.sub),
+      },
+    });
+  } catch (error) {
+    const status = error.message.includes('facilitador') ? 403 : 400;
+    return res.status(status).json({ error: error.message });
+  }
+});
+
+app.post(
+  '/api/v1/facilitator/training/modules/:moduleId/complete',
+  requireAuth(authService),
+  (req, res) => {
+    try {
+      return res.status(201).json({
+        data: facilitatorTrainingService.completeModule(
+          req.auth.sub,
+          req.params.moduleId
+        ),
+      });
+    } catch (error) {
+      const status = error.message.includes('facilitador') ? 403 : 400;
+      return res.status(status).json({ error: error.message });
+    }
+  }
+);
 
 app.get('/api/v1/admin/dashboard', (_req, res) => {
   try {
