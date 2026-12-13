@@ -41,6 +41,7 @@ import { createEmpathicNudgesService } from './empathic-nudges.cjs';
 import { createWeeklySummaryService } from './weekly-summary.cjs';
 import { createFacilitatorDashboardService } from './facilitator-dashboard.cjs';
 import { createFacilitatorTrainingService } from './facilitator-training.cjs';
+import { createFacilitatorSupervisionService } from './facilitator-supervision.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -117,6 +118,9 @@ const weeklySummaryService = createWeeklySummaryService({
   memberService: circleMemberService,
 });
 const facilitatorTrainingService = createFacilitatorTrainingService({
+  facilitatorService,
+});
+const facilitatorSupervisionService = createFacilitatorSupervisionService({
   facilitatorService,
 });
 const waitingQueueService = createWaitingQueueService();
@@ -1537,6 +1541,57 @@ app.get('/api/v1/facilitator/dashboard', requireAuth(authService), (req, res) =>
     return res.status(status).json({ error: error.message });
   }
 });
+
+app.get('/api/v1/facilitator/supervisions', requireAuth(authService), (req, res) => {
+  try {
+    return res.json({
+      data: facilitatorSupervisionService.listSessions(req.auth.sub),
+    });
+  } catch (error) {
+    const status = error.message.includes('facilitador') ? 403 : 400;
+    return res.status(status).json({ error: error.message });
+  }
+});
+
+app.post('/api/v1/facilitator/supervisions', requireAuth(authService), (req, res) => {
+  try {
+    return res.status(201).json({
+      data: facilitatorSupervisionService.createSession({
+        creatorId: req.auth.sub,
+        titulo: req.body?.titulo,
+        fecha: req.body?.fecha,
+        duracionMinutos: req.body?.duracionMinutos,
+        participantes: req.body?.participantes,
+      }),
+    });
+  } catch (error) {
+    const status = error.message.includes('facilitador') ? 403 : 400;
+    return res.status(status).json({ error: error.message });
+  }
+});
+
+app.patch(
+  '/api/v1/facilitator/supervisions/:id/state',
+  requireAuth(authService),
+  (req, res) => {
+    try {
+      return res.json({
+        data: facilitatorSupervisionService.updateState(
+          req.params.id,
+          req.auth.sub,
+          req.body?.state
+        ),
+      });
+    } catch (error) {
+      const status =
+        error.message.includes('creó') ||
+        error.message.includes('acceso')
+          ? 403
+          : 400;
+      return res.status(status).json({ error: error.message });
+    }
+  }
+);
 
 app.get('/api/v1/facilitator/training/modules', requireAuth(authService), (req, res) => {
   try {
