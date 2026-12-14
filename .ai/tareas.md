@@ -97,7 +97,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  71 | Crear panel de facilitador                      | Dashboard dedicado             | completado |
 |  72 | Implementar formación de facilitadores          | LMS básico                     | completado |
 |  73 | Implementar supervisión de facilitadores        | Sala de supervisión            | completado |
-|  74 | Crear sistema de calificación de facilitadores  | Rating + reviews               | pendiente  |
+|  74 | Crear sistema de calificación de facilitadores  | Rating + reviews               | completado |
 |  75 | Implementar reportes de impacto                 | Dashboard de impacto           | pendiente  |
 
 ## Base del proyecto
@@ -778,7 +778,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 74
 
 - id: 74
-- estado: pendiente
+- estado: completado
 - titulo: Crear sistema de calificación de facilitadores
 - objetivo: Feedback anónimo de participantes, métricas de engagement
 - entregable: Rating + reviews

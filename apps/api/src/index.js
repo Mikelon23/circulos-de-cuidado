@@ -42,6 +42,7 @@ import { createWeeklySummaryService } from './weekly-summary.cjs';
 import { createFacilitatorDashboardService } from './facilitator-dashboard.cjs';
 import { createFacilitatorTrainingService } from './facilitator-training.cjs';
 import { createFacilitatorSupervisionService } from './facilitator-supervision.cjs';
+import { createFacilitatorRatingService } from './facilitator-ratings.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -121,6 +122,9 @@ const facilitatorTrainingService = createFacilitatorTrainingService({
   facilitatorService,
 });
 const facilitatorSupervisionService = createFacilitatorSupervisionService({
+  facilitatorService,
+});
+const facilitatorRatingService = createFacilitatorRatingService({
   facilitatorService,
 });
 const waitingQueueService = createWaitingQueueService();
@@ -1592,6 +1596,35 @@ app.patch(
     }
   }
 );
+
+app.post('/api/v1/facilitator-ratings', requireAuth(authService), (req, res) => {
+  try {
+    return res.status(201).json({
+      data: facilitatorRatingService.createRating({
+        facilitatorId: req.body?.facilitatorId,
+        sessionId: req.body?.sessionId,
+        reviewerId: req.auth.sub,
+        score: req.body?.score,
+        comment: req.body?.comment,
+      }),
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/v1/facilitators/:id/ratings', (req, res) => {
+  try {
+    return res.json({
+      data: {
+        ratings: facilitatorRatingService.listRatings(req.params.id),
+        summary: facilitatorRatingService.getSummary(req.params.id),
+      },
+    });
+  } catch (error) {
+    return res.status(404).json({ error: error.message });
+  }
+});
 
 app.get('/api/v1/facilitator/training/modules', requireAuth(authService), (req, res) => {
   try {
