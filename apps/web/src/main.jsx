@@ -53,6 +53,7 @@ import {
 } from './facilitator-dashboard-utils.js';
 import { calculateTrainingProgress } from './facilitator-training-utils.js';
 import { normalizeSupervisionInput, buildSupervisionRoomUrl } from './facilitator-supervision-utils.js';
+import { normalizeFacilitatorRatingInput, calculateRatingAverage } from './facilitator-rating-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -3181,6 +3182,148 @@ function FacilitatorSupervisionView({ currentUser, isAuthenticated }) {
   );
 }
 
+function FacilitatorRatingView({ currentUser, isAuthenticated }) {
+  const [facilitators, setFacilitators] = useState([]);
+  const [facilitatorId, setFacilitatorId] = useState('');
+  const [sessionId, setSessionId] = useState('');
+  const [score, setScore] = useState(5);
+  const [comment, setComment] = useState('');
+  const [summary, setSummary] = useState(null);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setFacilitators([]);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    authenticatedRequest('/api/v1/facilitators', accessToken)
+      .then((data) => {
+        const active = data.filter((facilitator) => facilitator.activo !== false);
+        setFacilitators(active);
+        setFacilitatorId((current) =>
+          active.some((facilitator) => facilitator.id === current)
+            ? current
+            : active[0]?.id || ''
+        );
+      })
+      .catch((error) => setErrorMessage(error.message));
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!facilitatorId) {
+      setSummary(null);
+      return;
+    }
+    fetch(`${apiUrl}/api/v1/facilitators/${encodeURIComponent(facilitatorId)}/ratings`)
+      .then((response) => response.json())
+      .then((body) => setSummary(body.data?.summary || null))
+      .catch((error) => setErrorMessage(error.message));
+  }, [facilitatorId]);
+
+  async function submitRating(event) {
+    event.preventDefault();
+    setStatusMessage('');
+    setErrorMessage('');
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    try {
+      const payload = normalizeFacilitatorRatingInput({
+        facilitatorId,
+        sessionId,
+        score,
+        comment,
+      });
+      await authenticatedRequest('/api/v1/facilitator-ratings', accessToken, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setComment('');
+      setSessionId('');
+      setStatusMessage('Tu valoración fue registrada de forma anónima.');
+      const ratings = await fetch(
+        `${apiUrl}/api/v1/facilitators/${encodeURIComponent(facilitatorId)}/ratings`
+      ).then((response) => response.json());
+      setSummary(ratings.data?.summary || null);
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  if (!isAuthenticated) return null;
+
+  return (
+    <section
+      aria-labelledby="facilitator-rating-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#fffaf3',
+        borderRadius: '16px',
+        border: '1px solid #ecdcb2',
+      }}
+    >
+      <h2 id="facilitator-rating-title">Calificación de facilitadores</h2>
+      <p style={{ marginTop: 0, color: '#53657a' }}>
+        Valora de forma anónima tu experiencia con un facilitador.
+      </p>
+      {!facilitators.length ? (
+        <p>No hay facilitadores disponibles.</p>
+      ) : (
+        <form onSubmit={submitRating} style={{ display: 'grid', gap: '0.75rem', maxWidth: '680px' }}>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Facilitador
+            <select value={facilitatorId} onChange={(event) => setFacilitatorId(event.target.value)}>
+              {facilitators.map((facilitator) => (
+                <option key={facilitator.id} value={facilitator.id}>
+                  Facilitador {facilitator.usuarioId}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Sesión
+            <input
+              value={sessionId}
+              onChange={(event) => setSessionId(event.target.value)}
+              placeholder="ID de la sesión"
+              required
+            />
+          </label>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Puntuación
+            <select value={score} onChange={(event) => setScore(Number(event.target.value))}>
+              {[1, 2, 3, 4, 5].map((value) => (
+                <option key={value} value={value}>{value} / 5</option>
+              ))}
+            </select>
+          </label>
+          <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 600 }}>
+            Comentario opcional
+            <textarea
+              value={comment}
+              onChange={(event) => setComment(event.target.value)}
+              rows={3}
+              maxLength={1000}
+            />
+          </label>
+          <button type="submit" style={{ justifySelf: 'start' }}>Enviar valoración</button>
+        </form>
+      )}
+      {summary && (
+        <p role="status" style={{ marginTop: '1rem', fontWeight: 600 }}>
+          Promedio: {summary.average === null ? 'Sin valoraciones' : `${summary.average}/5`} ·
+          {' '}{summary.reviewCount} valoración(es)
+        </p>
+      )}
+      {statusMessage && <p role="status">{statusMessage}</p>}
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -4427,6 +4570,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <FacilitatorSupervisionView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <FacilitatorRatingView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />
