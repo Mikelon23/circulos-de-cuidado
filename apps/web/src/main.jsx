@@ -53,7 +53,11 @@ import {
 } from './facilitator-dashboard-utils.js';
 import { calculateTrainingProgress } from './facilitator-training-utils.js';
 import { normalizeSupervisionInput, buildSupervisionRoomUrl } from './facilitator-supervision-utils.js';
-import { normalizeFacilitatorRatingInput, calculateRatingAverage } from './facilitator-rating-utils.js';
+import { normalizeFacilitatorRatingInput } from './facilitator-rating-utils.js';
+import {
+  formatImpactPercentage,
+  formatImpactAverage,
+} from './impact-report-utils.js';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -3324,6 +3328,66 @@ function FacilitatorRatingView({ currentUser, isAuthenticated }) {
   );
 }
 
+function ImpactReportView({ currentUser, isAuthenticated }) {
+  const [report, setReport] = useState(null);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated || currentUser?.rol !== 'admin') {
+      setReport(null);
+      return;
+    }
+    const accessToken = localStorage.getItem('accessToken');
+    if (!accessToken) return;
+    let active = true;
+    authenticatedRequest('/api/v1/impact-report', accessToken)
+      .then((data) => {
+        if (active) setReport(data);
+      })
+      .catch((error) => {
+        if (active) setErrorMessage(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser, isAuthenticated]);
+
+  if (!isAuthenticated || currentUser?.rol !== 'admin') return null;
+
+  return (
+    <section
+      aria-labelledby="impact-report-title"
+      style={{
+        margin: '2rem 0',
+        padding: '1.5rem',
+        background: '#f3f7fb',
+        borderRadius: '16px',
+        border: '1px solid #d6e3f0',
+      }}
+    >
+      <h2 id="impact-report-title">Reporte de impacto</h2>
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+      {!report ? (
+        <p>Cargando métricas agregadas…</p>
+      ) : (
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+          <StatCard label="Círculos activos" value={report.metrics.activeCircles} />
+          <StatCard label="Miembros activos" value={report.metrics.activeMembers} tone="#edf9f0" />
+          <StatCard label="Sesiones realizadas" value={report.metrics.sessionsHeld} tone="#fff5de" />
+          <StatCard label="Asistencias" value={report.metrics.attendanceRecords} tone="#f5ebff" />
+          <StatCard label="Participaciones" value={report.metrics.participationRecords} tone="#e7f2ff" />
+          <StatCard label="Retención" value={formatImpactPercentage(report.metrics.retentionRate)} tone="#edf9f0" />
+          <StatCard label="Conexiones formadas" value={report.metrics.connectionsFormed} tone="#fff5de" />
+          <StatCard label="Bienestar medio" value={formatImpactAverage(report.metrics.checkInAverage)} tone="#e7f2ff" />
+          <StatCard label="Reducción de burnout" value={formatImpactPercentage(report.metrics.burnoutReduction)} tone="#ffe6e6" />
+          <StatCard label="Alertas de riesgo" value={report.metrics.riskAlertsCount} tone="#fff0de" />
+          <StatCard label="Recursos disponibles" value={report.metrics.referralResourcesAvailable} tone="#edf9f0" />
+        </div>
+      )}
+    </section>
+  );
+}
+
 function CheckInHistoryView({ currentUser, isAuthenticated }) {
   const [period, setPeriod] = useState('month');
   const [history, setHistory] = useState([]);
@@ -4574,6 +4638,10 @@ function App() {
         isAuthenticated={isAuthenticated}
       />
       <FacilitatorRatingView
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+      />
+      <ImpactReportView
         currentUser={currentUser}
         isAuthenticated={isAuthenticated}
       />

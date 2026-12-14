@@ -98,7 +98,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  72 | Implementar formación de facilitadores          | LMS básico                     | completado |
 |  73 | Implementar supervisión de facilitadores        | Sala de supervisión            | completado |
 |  74 | Crear sistema de calificación de facilitadores  | Rating + reviews               | completado |
-|  75 | Implementar reportes de impacto                 | Dashboard de impacto           | pendiente  |
+|  75 | Implementar reportes de impacto                 | Dashboard de impacto           | completado |
 
 ## Base del proyecto
 
@@ -787,7 +787,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 ### Tarea 75
 
 - id: 75
-- estado: pendiente
+- estado: completado
 - titulo: Implementar reportes de impacto
 - objetivo: Métricas agregadas: reducción de burnout, retención, conexiones formadas, derivaciones
 - entregable: Dashboard de impacto
