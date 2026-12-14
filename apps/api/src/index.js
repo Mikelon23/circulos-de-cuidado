@@ -43,6 +43,7 @@ import { createFacilitatorDashboardService } from './facilitator-dashboard.cjs';
 import { createFacilitatorTrainingService } from './facilitator-training.cjs';
 import { createFacilitatorSupervisionService } from './facilitator-supervision.cjs';
 import { createFacilitatorRatingService } from './facilitator-ratings.cjs';
+import { createImpactReportService } from './impact-report.cjs';
 import { createMessageService } from './messages.cjs';
 import {
   createCorsMiddleware,
@@ -149,6 +150,15 @@ const riskAlertService = createRiskAlertService({
   circleService,
   memberService: circleMemberService,
   facilitatorService,
+});
+const impactReportService = createImpactReportService({
+  circleService,
+  memberService: circleMemberService,
+  sessionService,
+  attendanceService,
+  checkInService: checkInEmotionalService,
+  riskAlertService,
+  professionalResourcesService,
 });
 const adminDashboardService = createAdminDashboardService({
   circleService,
@@ -1657,6 +1667,18 @@ app.post(
     }
   }
 );
+
+app.get('/api/v1/impact-report', requireAuth(authService), requireAdmin, (req, res) => {
+  try {
+    return res.json({
+      data: impactReportService.getReport({
+        now: req.query.now,
+      }),
+    });
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
 
 app.get('/api/v1/admin/dashboard', (_req, res) => {
   try {
