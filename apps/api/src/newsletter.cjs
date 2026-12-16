@@ -48,17 +48,20 @@ function createNewsletterService({
       throw new Error('El identificador del usuario es obligatorio');
     }
     const user = userService.getUserById(normalizedUserId);
-    if (!user) {
-      throw new Error('Usuario no encontrado');
+
+    function createSubscription(foundUser) {
+      if (!foundUser) throw new Error('Usuario no encontrado');
+      const subscription = {
+        userId: normalizedUserId,
+        email: foundUser.email || null,
+        enabled: true,
+        subscribedAt: new Date(now()).toISOString(),
+      };
+      subscriptions.set(normalizedUserId, subscription);
+      return { ...subscription };
     }
-    const subscription = {
-      userId: normalizedUserId,
-      email: user.email || null,
-      enabled: true,
-      subscribedAt: new Date(now()).toISOString(),
-    };
-    subscriptions.set(normalizedUserId, subscription);
-    return { ...subscription };
+
+    return user && typeof user.then === 'function' ? user.then(createSubscription) : createSubscription(user);
   }
 
   function unsubscribe(userId) {

@@ -41,54 +41,58 @@ function createRiskAlertService({
     );
     const history = checkInService.listCheckInsByUser(usuarioId);
 
-    if (!member || history.length < 3) {
-      resolveMemberAlerts(usuarioId);
-      return null;
+    function evaluateHistory(userHistory) {
+      if (!member || userHistory.length < 3) {
+        resolveMemberAlerts(usuarioId);
+        return null;
+      }
+
+      const latestThree = userHistory.slice(0, 3);
+      if (!latestThree.every((checkIn) => Number(checkIn.escala) < 4)) {
+        resolveMemberAlerts(usuarioId);
+        return null;
+      }
+
+      const sequenceKey = latestThree.map((checkIn) => checkIn.id).join(':');
+      if (alertsBySequence.has(sequenceKey)) {
+        const existing = alertsBySequence.get(sequenceKey);
+        existing.estado = 'pendiente';
+        return existing;
+      }
+
+      const circle = circleService.listCircles().find((candidate) => candidate.id === member.circleId);
+      if (!circle) return null;
+
+      const facilitator = facilitatorService.listFacilitators().find(
+        (candidate) =>
+          candidate.id === circle.facilitadorId || candidate.usuarioId === circle.facilitadorId
+      );
+
+      const alert = {
+        id: `riesgo-${member.usuarioId}-${sequenceKey}`,
+        tipo: 'riesgo-emocional',
+        categoria: 'riesgo',
+        circleId: circle.id,
+        circleName: circle.nombre,
+        memberId: member.usuarioId,
+        checkInIds: latestThree.map((checkIn) => checkIn.id),
+        escalas: latestThree.map((checkIn) => Number(checkIn.escala)),
+        consecutiveLowCheckIns: 3,
+        facilitadorId: facilitator?.id || null,
+        facilitadorUsuarioId: facilitator?.usuarioId || null,
+        estado: 'pendiente',
+        createdAt: new Date().toISOString(),
+        mensaje: `El cuidador ${member.usuarioId} registró tres check-ins consecutivos por debajo de 4 en ${circle.nombre}.`,
+        sugerencias: [...suggestions],
+      };
+
+      alertsBySequence.set(sequenceKey, alert);
+      return alert;
     }
 
-    const latestThree = history.slice(0, 3);
-    if (!latestThree.every((checkIn) => Number(checkIn.escala) < 4)) {
-      resolveMemberAlerts(usuarioId);
-      return null;
-    }
-
-    const sequenceKey = latestThree.map((checkIn) => checkIn.id).join(':');
-    if (alertsBySequence.has(sequenceKey)) {
-      const existing = alertsBySequence.get(sequenceKey);
-      existing.estado = 'pendiente';
-      return existing;
-    }
-
-    const circle = circleService.listCircles().find((candidate) => candidate.id === member.circleId);
-    if (!circle) {
-      return null;
-    }
-
-    const facilitator = facilitatorService.listFacilitators().find(
-      (candidate) =>
-        candidate.id === circle.facilitadorId || candidate.usuarioId === circle.facilitadorId
-    );
-
-    const alert = {
-      id: `riesgo-${member.usuarioId}-${sequenceKey}`,
-      tipo: 'riesgo-emocional',
-      categoria: 'riesgo',
-      circleId: circle.id,
-      circleName: circle.nombre,
-      memberId: member.usuarioId,
-      checkInIds: latestThree.map((checkIn) => checkIn.id),
-      escalas: latestThree.map((checkIn) => Number(checkIn.escala)),
-      consecutiveLowCheckIns: 3,
-      facilitadorId: facilitator?.id || null,
-      facilitadorUsuarioId: facilitator?.usuarioId || null,
-      estado: 'pendiente',
-      createdAt: new Date().toISOString(),
-      mensaje: `El cuidador ${member.usuarioId} registró tres check-ins consecutivos por debajo de 4 en ${circle.nombre}.`,
-      sugerencias: [...suggestions],
-    };
-
-    alertsBySequence.set(sequenceKey, alert);
-    return alert;
+    return history && typeof history.then === 'function'
+      ? history.then(evaluateHistory)
+      : evaluateHistory(history);
   }
 
   function evaluateCheckIn(checkIn) {

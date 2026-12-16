@@ -55,18 +55,18 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  29 | Implementar generación de círculos              | Endpoint + tests               | completado |
 |  30 | Implementar cola de espera                       | Sistema de cola                | completado |
 |  31 | Crear panel de administración de círculos       | Dashboard básico               | completado |
-|  32 | Implementar sugerencias de círculo              | Sistema de notificaciones      | pendiente  |
-|  33 | Permitir cambio de círculo                      | Flujo + lógica                 | pendiente  |
-|  34 | Implementar matching de facilitador             | Algoritmo + endpoint           | pendiente  |
-|  35 | Crear simulador de matching (dev tool)          | `/dev/matching`                | pendiente  |
-|  36 | Implementar creación de círculos                | Flujo end-to-end               | pendiente  |
+|  32 | Implementar sugerencias de círculo              | Sistema de notificaciones      | completado |
+|  33 | Permitir cambio de círculo                      | Flujo + lógica                 | completado |
+|  34 | Implementar matching de facilitador             | Algoritmo + endpoint           | completado |
+|  35 | Crear simulador de matching (dev tool)          | `/dev/matching`                | completado |
+|  36 | Implementar creación de círculos                | Flujo end-to-end               | completado |
 |  37 | Implementar sala de video (Jitsi)               | Componente React/Vue           | completado |
 |  38 | Implementar agenda de sesiones                  | Vista calendario               | completado |
-|  39 | Implementar guión de sesión para facilitador    | Template dinámico              | pendiente  |
-|  40 | Implementar timer de sesión                     | Componente en sala             | pendiente  |
-|  41 | Implementar chat asíncrono del círculo          | Chat tipo Slack/Discord        | pendiente  |
-|  42 | Implementar "modo oyente"                       | Toggle en sesión               | pendiente  |
-|  43 | Implementar historial de sesiones               | Archivo por círculo            | pendiente  |
+|  39 | Implementar guión de sesión para facilitador    | Template dinámico              | completado |
+|  40 | Implementar timer de sesión                     | Componente en sala             | completado |
+|  41 | Implementar chat asíncrono del círculo          | Chat tipo Slack/Discord        | completado |
+|  42 | Implementar "modo oyente"                       | Toggle en sesión               | completado |
+|  43 | Implementar historial de sesiones               | Archivo por círculo            | completado |
 |  44 | Implementar asistencia y engagement             | Métricas por usuario           | completado |
 |  45 | Crear sistema de "ritual de respiro"            | Contenido + player             | completado |
 |  46 | Implementar feedback post-sesión                | Modal post-sesión              | completado |
@@ -90,7 +90,7 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  64 | Crear newsletter semanal                        | Automatización + template      | completado |
 |  65 | Implementar notificaciones push (web)           | Notificaciones funcionales     | completado |
 |  66 | Implementar notificaciones por email            | Templates HTML                 | completado |
-|  67 | Implementar preferencias de notificación        | Panel de configuración         | pendiente  |
+|  67 | Implementar preferencias de notificación        | Panel de configuración         | completado |
 |  68 | Implementar "modo no molestar"                  | Toggle + scheduling            | completado |
 |  69 | Crear sistema de "nudges" empáticos             | Lógica de empatía              | completado |
 |  70 | Implementar resumen semanal automático          | Email + dashboard              | completado |
@@ -99,6 +99,14 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 |  73 | Implementar supervisión de facilitadores        | Sala de supervisión            | completado |
 |  74 | Crear sistema de calificación de facilitadores  | Rating + reviews               | completado |
 |  75 | Implementar reportes de impacto                 | Dashboard de impacto           | completado |
+|  76 | Persistir usuarios y check-ins con PostgreSQL y Prisma | Datos durables y pruebas de persistencia | pendiente |
+|  77 | Persistir círculos y membresías con PostgreSQL y Prisma | Operaciones de círculo persistentes | pendiente |
+|  78 | Persistir sesiones y preferencias con PostgreSQL y Prisma | Sesiones y preferencias persistentes | pendiente |
+|  79 | Sincronizar check-ins guardados sin conexión    | Flujo offline-first de check-ins | pendiente |
+|  80 | Unificar navegación y sistema visual            | Navegación y sistema visual compartido | pendiente |
+|  81 | Auditar accesibilidad y experiencia móvil       | WCAG 2.2 AA validado            | pendiente |
+|  82 | Explicar métricas de bienestar e impacto        | Metodología accesible y probada | pendiente |
+|  83 | Medir rendimiento real de la experiencia web    | Core Web Vitals y presupuesto de rendimiento | pendiente |
 
 ## Base del proyecto
 
@@ -791,6 +799,78 @@ Este archivo es la fuente oficial del roadmap. El agente debe leerlo completo an
 - titulo: Implementar reportes de impacto
 - objetivo: Métricas agregadas: reducción de burnout, retención, conexiones formadas, derivaciones
 - entregable: Dashboard de impacto
+- contexto: revisar tareas cercanas para mantener la lógica del roadmap.
+
+### Tarea 76
+
+- id: 76
+- estado: pendiente
+- titulo: Persistir usuarios y check-ins con PostgreSQL y Prisma
+- objetivo: Sustituir el almacenamiento efímero de usuarios y check-ins emocionales por persistencia durable en PostgreSQL, conservando los contratos actuales de registro, autenticación e historial.
+- entregable: Servicios de usuarios y check-ins conectados a PostgreSQL mediante Prisma, migraciones y pruebas de persistencia.
+- contexto: revisar tareas cercanas para mantener la lógica del roadmap.
+
+### Tarea 77
+
+- id: 77
+- estado: pendiente
+- titulo: Persistir círculos y membresías con PostgreSQL y Prisma
+- objetivo: Sustituir el almacenamiento efímero de círculos y miembros por persistencia relacional, conservando validaciones, permisos y flujos de invitación y cambio de círculo.
+- entregable: Servicios de círculos y membresías conectados a PostgreSQL con migraciones y pruebas de persistencia.
+- contexto: revisar tareas cercanas para mantener la lógica del roadmap.
+
+### Tarea 78
+
+- id: 78
+- estado: pendiente
+- titulo: Persistir sesiones y preferencias con PostgreSQL y Prisma
+- objetivo: Sustituir el almacenamiento efímero de sesiones y preferencias de notificación por persistencia durable, conservando el calendario, historial, asistencia y configuración por usuario.
+- entregable: Servicios de sesiones y preferencias conectados a PostgreSQL con migraciones y pruebas de persistencia.
+- contexto: revisar tareas cercanas para mantener la lógica del roadmap.
+
+### Tarea 79
+
+- id: 79
+- estado: pendiente
+- titulo: Sincronizar check-ins guardados sin conexión
+- objetivo: Encolar localmente los check-ins cuando no haya conexión y sincronizarlos al recuperarla, con estado visible, reintentos e idempotencia para evitar pérdidas o duplicados.
+- entregable: Flujo offline-first de check-ins con pruebas de desconexión, reconexión y conflictos.
+- contexto: revisar tareas cercanas para mantener la lógica del roadmap.
+
+### Tarea 80
+
+- id: 80
+- estado: pendiente
+- titulo: Unificar navegación y sistema visual
+- objetivo: Organizar las funciones por tareas y roles, y crear tokens y componentes reutilizables para color, tipografía, espaciado, botones, tarjetas y estados vacíos, de carga y error.
+- entregable: Navegación coherente y sistema visual compartido aplicado a las vistas principales.
+- contexto: revisar tareas cercanas para mantener la lógica del roadmap.
+
+### Tarea 81
+
+- id: 81
+- estado: pendiente
+- titulo: Auditar accesibilidad y experiencia móvil
+- objetivo: Revisar navegación por teclado, foco visible, contraste, tamaño y separación de controles, lectores de pantalla y reflujo en viewport estrecho de acuerdo con WCAG 2.2 AA.
+- entregable: Hallazgos corregidos y pruebas automatizadas y manuales documentadas.
+- contexto: revisar tareas cercanas para mantener la lógica del roadmap.
+
+### Tarea 82
+
+- id: 82
+- estado: pendiente
+- titulo: Explicar métricas de bienestar e impacto
+- objetivo: Mostrar definición, fuente, periodo y limitaciones de las métricas derivadas, diferenciando indicadores de participación de resultados clínicos o causales.
+- entregable: Métricas con metodología accesible desde el reporte y cobertura de pruebas para sus cálculos y etiquetas.
+- contexto: revisar tareas cercanas para mantener la lógica del roadmap.
+
+### Tarea 83
+
+- id: 83
+- estado: pendiente
+- titulo: Medir rendimiento real de la experiencia web
+- objetivo: Medir LCP, INP y CLS en móvil y escritorio, identificar regresiones y definir objetivos según datos observados en el percentil 75.
+- entregable: Instrumentación y presupuesto de rendimiento con resultados verificables.
 - contexto: revisar tareas cercanas para mantener la lógica del roadmap.
 
 ## Stack y servicios de referencia

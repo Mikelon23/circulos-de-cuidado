@@ -185,14 +185,14 @@ function createOAuthService({
       const config = getProviderConfig(provider, providers);
       const accessToken = await exchangeCode(provider, config, code, redirectUri);
       const profile = await getProfile(provider, config, accessToken);
-      let user = userService.getUserByOAuth(provider, profile.providerId);
+      let user = await userService.getUserByOAuth(provider, profile.providerId);
 
       if (!user) {
-        if (userService.getUserByEmail(profile.email)) {
+        if (await userService.getUserByEmail(profile.email)) {
           throw new Error('El email ya está registrado con otra autenticación');
         }
 
-        user = userService.registerUser({
+        user = await userService.registerUser({
           ...profile,
           email: profile.email,
           oauthProvider: provider,

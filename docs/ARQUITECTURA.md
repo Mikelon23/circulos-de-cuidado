@@ -135,6 +135,14 @@ elimina etiquetas HTML, protocolos ejecutables y claves de prototype pollution. 
 credenciales y tokens se conservan sin transformar para no alterar su semántica criptográfica;
 la validación de formato y autorización permanece a cargo de cada endpoint.
 
+La persistencia con Prisma se habilita mediante `DATABASE_URL`. En esta fase, los usuarios y los
+check-ins emocionales usan PostgreSQL; los demás servicios se migrarán en tareas posteriores.
+En desarrollo local, si falta `DATABASE_URL`, la API avisa y conserva el modo en memoria para
+prototipos y pruebas. En producción, la API exige `DATABASE_URL` y no inicia si la base de datos
+no está disponible. Con Docker Compose, el servicio de API ya recibe la conexión local.
+Antes de iniciar la API en un entorno con base de datos, genera el cliente y aplica las migraciones
+con `npm --workspace apps/api run db:generate` y `npm --workspace apps/api run db:migrate`.
+
 ## 7. Escalabilidad futura
 
 | Escenario                 | Cambio necesario                                            | Estimación costo cero                             | Nota                                                  |
