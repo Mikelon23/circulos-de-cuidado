@@ -135,13 +135,29 @@ function createAuthService(options = {}) {
       }
 
       const user = findUserById(session.userId);
+      function issueForUser(foundUser) {
+        if (!foundUser) {
+          refreshSessions.delete(payload.jti);
+          throw new Error('El usuario no existe');
+        }
+
+        refreshSessions.delete(payload.jti);
+        return issueTokens(foundUser);
+      }
+
+      if (user && typeof user.then === 'function') {
+        return user.then(issueForUser, (error) => {
+          refreshSessions.delete(payload.jti);
+          throw error;
+        });
+      }
+
       if (!user) {
         refreshSessions.delete(payload.jti);
         throw new Error('El usuario no existe');
       }
 
-      refreshSessions.delete(payload.jti);
-      return issueTokens(user);
+      return issueForUser(user);
     },
   };
 }

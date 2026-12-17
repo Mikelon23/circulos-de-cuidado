@@ -45,19 +45,28 @@ import { createFacilitatorSupervisionService } from './facilitator-supervision.c
 import { createFacilitatorRatingService } from './facilitator-ratings.cjs';
 import { createImpactReportService } from './impact-report.cjs';
 import { createMessageService } from './messages.cjs';
+import persistence from './prisma-persistence.cjs';
 import {
   createCorsMiddleware,
   createInputSanitizationMiddleware,
   createRateLimitMiddleware,
 } from './security.cjs';
 
+const {
+  createPrismaCheckInService,
+  createPrismaClient,
+  createPrismaUserService,
+} = persistence;
 const app = express();
 const port = process.env.PORT || 3000;
+const prisma = createPrismaClient();
 let userService;
 const authService = createAuthService({
   findUserById: (id) => userService?.getUserById(id),
 });
-userService = createUserService({ authService });
+userService = prisma
+  ? createPrismaUserService({ prisma, authService })
+  : createUserService({ authService });
 const oauthService = createOAuthService({ userService, authService });
 const caregiverProfileService = createCaregiverProfileService();
 const circleService = createCircleService();
@@ -69,7 +78,9 @@ const attendanceService = createAttendanceService({
 });
 const messageService = createMessageService();
 const sessionThemeService = createSessionThemeService();
-const checkInEmotionalService = createCheckInEmotionalService();
+const checkInEmotionalService = prisma
+  ? createPrismaCheckInService({ prisma })
+  : createCheckInEmotionalService();
 const gratitudeService = createGratitudeService();
 const burnoutSignalsService = createBurnoutSignalsService();
 const professionalResourcesService = createProfessionalResourcesService();
@@ -192,7 +203,7 @@ app.get('/health', (_req, res) => {
   res.json(createHealthCheck('api'));
 });
 
-app.post('/api/v1/users/register', (req, res) => {
+app.post('/api/v1/users/register', async (req, res) => {
   if (String(req.body?.role || '').trim().toLowerCase() === 'admin') {
     return res.status(403).json({
       error: 'El rol de administrador no se puede asignar durante el registro',
@@ -200,34 +211,34 @@ app.post('/api/v1/users/register', (req, res) => {
   }
 
   try {
-    const created = userService.registerUser(req.body || {});
+    const created = await userService.registerUser(req.body || {});
     res.status(201).json({ data: created });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
 });
 
-app.post('/api/v1/users/verify-email', (req, res) => {
+app.post('/api/v1/users/verify-email', async (req, res) => {
   try {
-    const verified = userService.verifyEmail(req.body?.token);
+    const verified = await userService.verifyEmail(req.body?.token);
     res.json({ data: verified });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
 });
 
-app.post('/api/v1/users/forgot-password', (req, res) => {
+app.post('/api/v1/users/forgot-password', async (req, res) => {
   try {
-    const result = userService.requestPasswordReset(req.body?.email);
+    const result = await userService.requestPasswordReset(req.body?.email);
     res.json({ data: { message: result.message } });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
 });
 
-app.post('/api/v1/users/reset-password', (req, res) => {
+app.post('/api/v1/users/reset-password', async (req, res) => {
   try {
-    const user = userService.resetPassword(
+    const user = await userService.resetPassword(
       req.body?.token,
       req.body?.password,
       req.body?.passwordConfirmation ?? req.body?.confirmPassword
@@ -238,18 +249,18 @@ app.post('/api/v1/users/reset-password', (req, res) => {
   }
 });
 
-app.post('/api/v1/users/login', (req, res) => {
+app.post('/api/v1/users/login', async (req, res) => {
   try {
-    const auth = userService.loginUser(req.body || {});
+    const auth = await userService.loginUser(req.body || {});
     res.json({ data: auth });
   } catch (error) {
     res.status(401).json({ error: error.message });
   }
 });
 
-app.post('/api/v1/auth/refresh', (req, res) => {
+app.post('/api/v1/auth/refresh', async (req, res) => {
   try {
-    const tokens = authService.refreshTokens(req.body?.refreshToken);
+    const tokens = await authService.refreshTokens(req.body?.refreshToken);
     res.json({ data: tokens });
   } catch (error) {
     res.status(401).json({ error: error.message });
@@ -290,8 +301,14 @@ app.get('/api/v1/auth/:provider/callback', async (req, res) => {
   }
 });
 
-app.get('/api/v1/users/me', requireAuth(authService), (req, res) => {
-  const user = userService.getUserById(req.auth.sub);
+app.get('/api/v1/users/me', requireAuth(authService), async (req, res) => {
+  let user;
+  try {
+    user = await userService.getUserById(req.auth.sub);
+  } catch (error) {
+    console.error('Failed to load user:', error);
+    return res.status(503).json({ error: 'No se pudo cargar el usuario' });
+  }
 
   if (!user) {
     return res.status(401).json({ error: 'El usuario no existe' });
@@ -300,9 +317,9 @@ app.get('/api/v1/users/me', requireAuth(authService), (req, res) => {
   return res.json({ data: user });
 });
 
-app.post('/api/v1/check-ins', requireAuth(authService), (req, res) => {
+app.post('/api/v1/check-ins', requireAuth(authService), async (req, res) => {
   try {
-    const created = checkInEmotionalService.createCheckIn({
+    const created = await checkInEmotionalService.createCheckIn({
       usuarioId: req.auth.sub,
       pregunta: req.body?.pregunta || '¿Cómo te sientes hoy?',
       escala: req.body?.escala ?? req.body?.score,
@@ -311,16 +328,16 @@ app.post('/api/v1/check-ins', requireAuth(authService), (req, res) => {
       respondidoEn: req.body?.respondidoEn,
     });
 
-    const riskAlert = riskAlertService.evaluateCheckIn(created);
+    const riskAlert = await riskAlertService.evaluateCheckIn(created);
     return res.status(201).json({ data: { ...created, riskAlert } });
   } catch (error) {
     return res.status(400).json({ error: error.message });
   }
 });
 
-app.get('/api/v1/check-ins/me', requireAuth(authService), (req, res) => {
+app.get('/api/v1/check-ins/me', requireAuth(authService), async (req, res) => {
   try {
-    const history = checkInEmotionalService.listCheckInsByUser(req.auth.sub, {
+    const history = await checkInEmotionalService.listCheckInsByUser(req.auth.sub, {
       period: req.query.period,
       now: req.query.now,
     });
@@ -330,9 +347,9 @@ app.get('/api/v1/check-ins/me', requireAuth(authService), (req, res) => {
   }
 });
 
-app.get('/api/v1/wellbeing/dashboard', requireAuth(authService), (req, res) => {
+app.get('/api/v1/wellbeing/dashboard', requireAuth(authService), async (req, res) => {
   try {
-    const dashboard = wellbeingDashboardService.getDashboard(req.auth.sub, {
+    const dashboard = await wellbeingDashboardService.getDashboard(req.auth.sub, {
       period: req.query.period,
       now: req.query.now,
     });
@@ -410,10 +427,10 @@ app.get('/api/v1/professional-resources/:id', (req, res) => {
   }
 });
 
-app.get('/api/v1/achievements/me', requireAuth(authService), (req, res) => {
+app.get('/api/v1/achievements/me', requireAuth(authService), async (req, res) => {
   try {
     return res.json({
-      data: achievementsService.getAchievements(req.auth.sub, {
+      data: await achievementsService.getAchievements(req.auth.sub, {
         now: req.query.now,
       }),
     });
@@ -725,10 +742,10 @@ app.get('/api/v1/newsletter/subscription', requireAuth(authService), (req, res) 
   });
 });
 
-app.post('/api/v1/newsletter/subscribe', requireAuth(authService), (req, res) => {
+app.post('/api/v1/newsletter/subscribe', requireAuth(authService), async (req, res) => {
   try {
     return res.status(201).json({
-      data: newsletterService.subscribe(req.auth.sub),
+      data: await newsletterService.subscribe(req.auth.sub),
     });
   } catch (error) {
     return res.status(400).json({ error: error.message });
@@ -938,17 +955,22 @@ app.get('/api/v1/circles/:id/weekly-summary/history', requireAuth(authService), 
   }
 });
 
-app.patch('/api/v1/users/me/profile', requireAuth(authService), (req, res) => {
+app.patch('/api/v1/users/me/profile', requireAuth(authService), async (req, res) => {
   try {
-    const profile = userService.updateUserProfile(req.auth.sub, req.body || {});
+    const profile = await userService.updateUserProfile(req.auth.sub, req.body || {});
     return res.json({ data: profile });
   } catch (error) {
     return res.status(400).json({ error: error.message });
   }
 });
 
-app.get('/api/v1/users', (_req, res) => {
-  res.json({ data: userService.listUsers() });
+app.get('/api/v1/users', async (_req, res) => {
+  try {
+    res.json({ data: await userService.listUsers() });
+  } catch (error) {
+    console.error('Failed to list users:', error);
+    res.status(503).json({ error: 'No se pudieron cargar los usuarios' });
+  }
 });
 
 app.post('/api/v1/caregiver-profiles', (req, res) => {
@@ -1668,10 +1690,10 @@ app.post(
   }
 );
 
-app.get('/api/v1/impact-report', requireAuth(authService), requireAdmin, (req, res) => {
+app.get('/api/v1/impact-report', requireAuth(authService), requireAdmin, async (req, res) => {
   try {
     return res.json({
-      data: impactReportService.getReport({
+      data: await impactReportService.getReport({
         now: req.query.now,
       }),
     });
@@ -2050,6 +2072,21 @@ app.post('/api/v1/circle-change-requests/:id/reject', (req, res) => {
   }
 });
 
-app.listen(port, () => {
-  console.log(`API listening on http://localhost:${port}`);
+async function startServer() {
+  if (prisma) await prisma.$connect();
+  app.listen(port, () => {
+    console.log(`API listening on http://localhost:${port}`);
+  });
+}
+
+startServer().catch(async (error) => {
+  console.error('API startup failed:', error);
+  if (prisma) {
+    try {
+      await prisma.$disconnect();
+    } catch (disconnectError) {
+      console.error('Prisma disconnect failed:', disconnectError);
+    }
+  }
+  process.exitCode = 1;
 });

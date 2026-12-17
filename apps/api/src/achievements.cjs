@@ -77,7 +77,7 @@ function createAchievementsService({
       throw new Error('La fecha de referencia no es valida');
     }
 
-    const user = userService.getUserById(normalizedUserId);
+    const userResult = userService.getUserById(normalizedUserId);
     const memberships = memberService
       .listMembers()
       .filter((member) => member.usuarioId === normalizedUserId);
@@ -85,19 +85,10 @@ function createAchievementsService({
       .map((member) => new Date(member.fechaIngreso || member.createdAt))
       .filter((date) => !Number.isNaN(date.getTime()))
       .sort((a, b) => a - b)[0];
-    const accountDate = user?.createdAt ? new Date(user.createdAt) : null;
-    const startDate =
-      oldestMembership ||
-      (accountDate && !Number.isNaN(accountDate.getTime()) ? accountDate : null);
-    const connectedDays = startDate
-      ? Math.max(0, Math.floor((reference - startDate) / 86400000))
-      : 0;
-
-    const wellbeing = wellbeingDashboardService.getDashboard(normalizedUserId, {
+    const wellbeingResult = wellbeingDashboardService.getDashboard(normalizedUserId, {
       period: 'all',
       now: reference.toISOString(),
     });
-    const connectionCount = wellbeing.connections.total;
 
     const weekStart = new Date(reference);
     weekStart.setDate(weekStart.getDate() - 6);
@@ -109,29 +100,46 @@ function createAchievementsService({
       }
     );
 
-    const progress = {
-      'primer-mes-conectado': connectedDays,
-      'apoyo-a-cinco-cuidadores': connectionCount,
-      'respiro-semanal': weeklyCompletions.length,
-    };
-
-    const badges = BADGE_DEFINITIONS.map((badge) => {
-      const current = Math.min(progress[badge.id], badge.target);
-      return {
-        id: badge.id,
-        title: badge.title,
-        description: badge.description,
-        target: badge.target,
-        progress: current,
-        percentage: Math.round((current / badge.target) * 100),
-        earned: current >= badge.target,
+    function buildAchievements(user, wellbeing) {
+      const accountDate = user?.createdAt ? new Date(user.createdAt) : null;
+      const startDate =
+        oldestMembership ||
+        (accountDate && !Number.isNaN(accountDate.getTime()) ? accountDate : null);
+      const connectedDays = startDate
+        ? Math.max(0, Math.floor((reference - startDate) / 86400000))
+        : 0;
+      const progress = {
+        'primer-mes-conectado': connectedDays,
+        'apoyo-a-cinco-cuidadores': wellbeing.connections.total,
+        'respiro-semanal': weeklyCompletions.length,
       };
-    });
+      const badges = BADGE_DEFINITIONS.map((badge) => {
+        const current = Math.min(progress[badge.id], badge.target);
+        return {
+          id: badge.id,
+          title: badge.title,
+          description: badge.description,
+          target: badge.target,
+          progress: current,
+          percentage: Math.round((current / badge.target) * 100),
+          earned: current >= badge.target,
+        };
+      });
+      return {
+        badges,
+        earnedCount: badges.filter((badge) => badge.earned).length,
+      };
+    }
 
-    return {
-      badges,
-      earnedCount: badges.filter((badge) => badge.earned).length,
-    };
+    const hasAsyncDependency =
+      (userResult && typeof userResult.then === 'function') ||
+      (wellbeingResult && typeof wellbeingResult.then === 'function');
+    if (hasAsyncDependency) {
+      return Promise.all([userResult, wellbeingResult]).then(([user, wellbeing]) =>
+        buildAchievements(user, wellbeing)
+      );
+    }
+    return buildAchievements(userResult, wellbeingResult);
   }
 
   return {
